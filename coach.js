@@ -6,7 +6,6 @@ import { MOVEMENTS } from './movements.js';
 import { SetTracker } from './follow.js';
 import { placement } from './placement.js';
 import { BodyArt } from './bodyart.js';
-import { colourOf, hexOf } from './colours.js';
 import { angleLabel, showRail } from './record.js';
 import { showReps } from './repbar.js';
 import { save, settings } from './settings.js';
@@ -72,7 +71,7 @@ function onFrame({ points, measured, now }) {
     art.burst(now, rep.good);
     clank(rep.good);
   }
-  art.draw(points, now, { colour: hexOf(exercise), movement: exercise.movement, wrong: state.faults.flatMap(fault => WRONG_LINES[fault] ?? []), labels: points ? angleLabel(exercise.movement, points, smooth) : [] });
+  art.draw(points, now, { movement: exercise.movement, wrong: state.faults.flatMap(fault => WRONG_LINES[fault] ?? []), labels: points ? angleLabel(exercise.movement, points, smooth) : [] });
   showRail(exercise.movement, state);
   if (rep) {
     lastRep = { good: rep.good, cue: rep.cue, at: now };
@@ -127,7 +126,6 @@ export function open(id, onError) {
   movement = MOVEMENTS[exercise.movement];
   $('liveName').textContent = exercise.name;
   $('score').className = '';
-  $('live').dataset.colour = colourOf(exercise);
   $('count').hidden = $('liveReps').hidden = false;
   $('countdown').hidden = true;
   showVoice();

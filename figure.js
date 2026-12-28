@@ -1,7 +1,7 @@
-// Draws the body and the equipment like an ink drawing, in 3D. WebGL 2.
+// Draws the body and the equipment in 3D, lit like in a studio. WebGL 2.
 //
-// Everything is drawn twice: once in the colour of the paper, and once slightly larger, inside out and in ink.
-// What sticks out around the edges becomes the outline.
+// It can also draw flat with ink outlines, for tools/draw-exercises.mjs: everything is then drawn twice, the second
+// time slightly larger, inside out and in ink. What sticks out around the edges becomes the outline.
 import { BODY } from './body-map.js';
 import { look } from './figure-camera.js';
 import { Skeleton, add, norm, sub } from './pose.js';
@@ -15,7 +15,7 @@ layout(location=4) in vec4 chart;
 uniform vec4 bones[114];
 uniform mat4 view;
 uniform vec2 outline;
-out vec4 onChart; out vec3 rest; flat out int kind; out float extra; out float height;
+out vec4 onChart; out vec3 rest; flat out int kind; out float extra; out float height; out vec3 facing;
 void main() {
   vec4 at = vec4(place.xyz * 2.047938, 1.); // 32767 / 16000
   vec3 p = vec3(0.), n = vec3(0.);
@@ -25,13 +25,15 @@ void main() {
     p += weight[i] * vec3(dot(x, at), dot(y, at), dot(z, at));
     n += weight[i] * vec3(dot(x.xyz, normal.xyz), dot(y.xyz, normal.xyz), dot(z.xyz, normal.xyz));
   }
+  facing = n;
   gl_Position = view * vec4(p, 1.);
   vec2 push = (view * vec4(n, 0.)).xy;
   gl_Position.xy += normalize(push + 1e-6) * outline * gl_Position.w;
   onChart = chart; rest = normal.xyz; kind = int(round(normal.w * 127.)); extra = place.w * 2.047938; height = at.y;
 }`;
 const BODY_FRAGMENT = `
-in vec4 onChart; in vec3 rest; flat in int kind; in float extra; in float height;
+in vec4 onChart; in vec3 rest; flat in int kind; in float extra; in float height; in vec3 facing;
+uniform vec3 eye; uniform vec4 lamps;
 uniform sampler2D chartImage, lineImage;
 uniform vec3 ink, paper, cloth, red, pink;
 uniform float thick;
@@ -53,7 +55,7 @@ void main() {
   if (kind == 0) { float far = mix(farBack, farFront, front), wide = mix(widthBack, widthFront, front); line = (1. - smoothstep(thick * .22, thick * .22 + 1., far / max(wide, 1e-5))) * .7 * (1. - smoothstep(.35, .8, far)); }
   if (kind == 1) line = 1. - smoothstep(thick * .5, thick * .5 + 1., extra / max(fwidth(extra), 1e-6));
   if (kind == 3) line = (1. - smoothstep(thick * .3, thick * .3 + 1., abs(extra - .022) / max(fwidth(extra), 1e-6))) * .9;
-  colour = vec4(mix(base, ink, line), 1.);
+  colour = vec4(mix(base, ink, line * lamps.y) * light(normalize(facing), eye, lamps, kind == 0 || kind == 2 ? 1. : .6), 1.);
 }`;
 const THING_VERTEX = `
 layout(location=0) in vec3 place;
@@ -61,17 +63,17 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec2 rim;
 uniform mat4 view, model;
 uniform vec2 outline;
-out vec2 edge;
+out vec2 edge; out vec3 facing;
 void main() {
   gl_Position = view * model * vec4(place, 1.);
   vec3 n = mat3(model) * normal / max(vec3(1e-6), vec3(dot(model[0].xyz, model[0].xyz), dot(model[1].xyz, model[1].xyz), dot(model[2].xyz, model[2].xyz)));
   n = model[0].xyz * normal.x / dot(model[0].xyz, model[0].xyz) + model[1].xyz * normal.y / dot(model[1].xyz, model[1].xyz) + model[2].xyz * normal.z / dot(model[2].xyz, model[2].xyz);
   gl_Position.xy += normalize((view * vec4(n, 0.)).xy + 1e-6) * outline * gl_Position.w;
-  edge = rim;
+  edge = rim; facing = normalize(n);
 }`;
 const THING_FRAGMENT = `
-in vec2 edge;
-uniform vec3 ink, fill;
+in vec2 edge; in vec3 facing;
+uniform vec3 ink, fill, eye; uniform vec4 lamps;
 uniform vec3 rings;
 uniform float thick;
 out vec4 colour;
@@ -80,7 +82,17 @@ void main() {
   vec2 e = abs(edge);
   float l = max(line(e.x, 1.), line(e.y, 1.));
   if (edge.y == 0.) for (int i = 0; i < 3; i++) if (rings[i] > 0.) l = max(l, line(e.x, rings[i]) * .8);
-  colour = vec4(mix(fill, ink, l), 1.);
+  colour = vec4(mix(fill, ink, l * lamps.z) * light(normalize(facing), eye, lamps, 1.), 1.);
+}`;
+/** Studio light: a large lamp above to one side, a weaker one opposite, and a bright rim. */
+const LIGHT_CODE = `
+vec3 light(vec3 n, vec3 eye, vec4 lamps, float shine) {
+  if (lamps.x == 0.) return vec3(1.);
+  vec3 side = normalize(vec3(eye.z, 0., -eye.x)), key = normalize(eye * .55 + side * -.75 + vec3(0., .95, 0.)), fillLamp = normalize(eye * .5 + side * .9 + vec3(0., .1, 0.));
+  float a = max(dot(n, key), 0.), b = max(dot(n, fillLamp), 0.), rim = pow(1. - max(dot(n, eye), 0.), 3.5);
+  float soft = .40 + .20 * (n.y * .5 + .5) + .50 * a + .16 * b;
+  float gloss = pow(max(dot(n, normalize(key + eye)), 0.), 26.) * .13 * shine;
+  return mix(vec3(1.), vec3(soft + gloss) + rim * lamps.w, lamps.x);
 }`;
 const INK_FRAGMENT = 'uniform vec3 ink; out vec4 colour; void main() { colour = vec4(ink, 1.); }';
 
@@ -163,8 +175,15 @@ export function readBody(data) {
   return { header, skeleton: new Skeleton(header), points: new Uint8Array(data, start, header.points * 28), corners: new Uint8Array(data, start + header.points * 28, header.corners * 2) };
 }
 
-export const LIGHT = { ink: [0.09, 0.09, 0.1], paper: [1, 1, 1], cloth: [0.93, 0.93, 0.945], metal: [0.86, 0.86, 0.885], pad: [0.95, 0.95, 0.96], red: [0.91, 0.27, 0.21], pink: [0.965, 0.72, 0.69], plate: [0.86, 0.86, 0.885], dumbbell: [0.86, 0.86, 0.885], kettlebell: [0.86, 0.86, 0.885] };
-export const DARK = { ink: [0.93, 0.93, 0.95], paper: [0, 0, 0], cloth: [0.15, 0.15, 0.165], metal: [0.27, 0.27, 0.295], pad: [0.12, 0.12, 0.13], red: [0.86, 0.24, 0.19], pink: [0.42, 0.15, 0.13], plate: [0.27, 0.27, 0.295], dumbbell: [0.27, 0.27, 0.295], kettlebell: [0.27, 0.27, 0.295] };
+/**
+ * light: how strong the lamps are, how dark the lines between the muscles and on the equipment, and the bright rim.
+ * outline: thickness of the ink outline, 1 for normal.
+ */
+export const STUDIO = {
+  ink: [0.2, 0.21, 0.24], paper: [0.87, 0.88, 0.9], cloth: [0.2, 0.21, 0.235], metal: [0.74, 0.76, 0.8], pad: [0.17, 0.18, 0.2],
+  plate: [0.15, 0.155, 0.17], dumbbell: [0.15, 0.155, 0.17], kettlebell: [0.15, 0.155, 0.17],
+  red: [0.92, 0.2, 0.17], pink: [0.95, 0.58, 0.53], light: [1, 0.3, 0.5, 0.08], outline: 0,
+};
 
 export class Figure {
   /** @throws if the browser can't draw it */
@@ -187,7 +206,7 @@ export class Figure {
     const { gl } = this, program = gl.createProgram();
     for (const [type, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
       const shader = gl.createShader(type);
-      gl.shaderSource(shader, `#version 300 es\nprecision highp float; precision highp int;\n${code}`);
+      gl.shaderSource(shader, `#version 300 es\nprecision highp float; precision highp int;\n${type === gl.FRAGMENT_SHADER ? LIGHT_CODE : ''}${code}`);
       gl.compileShader(shader);
       if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(shader));
       gl.attachShader(program, shader);
@@ -275,16 +294,18 @@ export class Figure {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const view = look(camera, canvas.width / canvas.height), outline = [line * 2 / canvas.width, line * 2 / canvas.height];
+    const a = camera.turn * Math.PI / 180, b = camera.tilt * Math.PI / 180, eye = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)], how = colours.light ?? [0, 1, 1, 0];
     const colour = (program, names) => names.forEach(name => gl.uniform3fv(program.at(name), colours[name]));
 
-    for (const inked of [false, true]) {
+    for (const inked of line * (colours.outline ?? 1) > 0.05 ? [false, true] : [false]) {
       // The inside of the shorts can be seen, so the fill has two sides. The ink stays behind it.
       if (inked) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 6); } else { gl.disable(gl.CULL_FACE); gl.disable(gl.POLYGON_OFFSET_FILL); }
       const body = inked ? programs.bodyInk : programs.body;
       gl.useProgram(body.program);
       gl.uniformMatrix4fv(body.at('view'), false, view);
       gl.uniform4fv(body.at('bones'), matrices);
-      gl.uniform2fv(body.at('outline'), inked ? outline : [0, 0]);
+      gl.uniform2fv(body.at('outline'), inked ? outline.map(v => v * (colours.outline ?? 1)) : [0, 0]);
+      if (!inked) { gl.uniform3fv(body.at('eye'), eye); gl.uniform4fv(body.at('lamps'), how); }
       colour(body, inked ? ['ink'] : ['ink', 'paper', 'cloth', 'red', 'pink']);
       if (!inked) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.chart); gl.uniform1i(body.at('chartImage'), 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lines); gl.uniform1i(body.at('lineImage'), 1); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(body.at('thick'), line); }
       gl.bindVertexArray(this.bodyArray);
@@ -298,8 +319,8 @@ export class Figure {
       for (const item of things) {
         const shape = this.#shapeOf(item), thin = item.thin ?? 1;
         gl.uniformMatrix4fv(thing.at('model'), false, item.model);
-        gl.uniform2fv(thing.at('outline'), inked ? outline.map(v => v * thin) : [0, 0]);
-        if (!inked) { gl.uniform3fv(thing.at('fill'), colours[item.fill ?? 'metal']); gl.uniform3fv(thing.at('rings'), item.rings ?? [0, 0, 0]); }
+        gl.uniform2fv(thing.at('outline'), inked ? outline.map(v => v * thin * (colours.outline ?? 1)) : [0, 0]);
+        if (!inked) { gl.uniform3fv(thing.at('eye'), eye); gl.uniform4fv(thing.at('lamps'), how); gl.uniform3fv(thing.at('fill'), colours[item.fill ?? 'metal']); gl.uniform3fv(thing.at('rings'), item.rings ?? [0, 0, 0]); }
         gl.bindVertexArray(shape.array);
         gl.drawElements(gl.TRIANGLES, shape.corners, gl.UNSIGNED_SHORT, 0);
       }

@@ -7,7 +7,6 @@ import { heaviest } from './edit.js';
 import { dayName, setText } from './log.js';
 import { save } from './settings.js';
 import { unlock } from './voice.js';
-import { colourOf } from './colours.js';
 import { figure } from './player.js';
 import * as store from './store.js';
 
@@ -19,7 +18,15 @@ const turnedBefore = () => { try { return localStorage.getItem('reps-turned') ==
 export function playExercise() {
   $('exMove').hidden = false;
   $('exMove').classList.remove('ready');
-  figure().exercise($('exMove'), current, works => { $('exMove').classList.toggle('ready', works); $('exMove').hidden = !works; $('exHint').hidden = !works || turnedBefore(); });
+  $('exArt').replaceChildren();
+  const item = current;
+  figure().exercise($('exMove'), item, works => {
+    $('exMove').classList.toggle('ready', works);
+    $('exMove').hidden = !works;
+    $('exHint').hidden = !works || turnedBefore();
+    // Phones that can't show it get two drawings instead.
+    if (!works && item === current) $('exArt').replaceChildren(drawing(item, 1), drawing(item, 2));
+  });
 }
 $('exMove').addEventListener('turned', () => { $('exHint').hidden = true; try { localStorage.setItem('reps-turned', 'yes'); } catch { /* shown again next time */ } });
 
@@ -29,11 +36,9 @@ export async function openExercise(id) {
   if (!item) return false;
   const movement = MOVEMENTS[item.movement];
   const page = $('exercise');
-  page.dataset.colour = colourOf(item);
   page.querySelector('h1').textContent = page.querySelector('.nav > b').textContent = item.name;
   const [main, ...others] = muscleNames(item);
   $('exMuscles').textContent = `${main}, ${item.gear.toLowerCase()}`;
-  $('exArt').replaceChildren(drawing(item, 1), drawing(item, 2));
   $('exSteps').replaceChildren(...item.steps.map(step => make('li', { textContent: step })));
   $('exAvoid').replaceChildren(...movement.avoid.flatMap(([wrong, fix]) => [make('dt', { textContent: wrong }), make('dd', { textContent: fix })]));
   $('exBody').innerHTML = bodies([item.muscle], item.others);

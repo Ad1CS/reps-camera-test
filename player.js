@@ -1,18 +1,13 @@
 // The moving figure: plays an exercise or a victory pose, turns when dragged, pauses when tapped. There is only one,
 // and it moves from screen to screen, because every WebGL picture costs a phone a lot of memory.
-import { colourOf, rgb } from './colours.js';
-import { Figure, LIGHT, loadBody } from './figure.js';
-import { CHEERS, MOTIONS, fit, frameAt, position } from './motions.js';
+import { Figure, STUDIO, loadBody } from './figure.js';
+import { MOTIONS, POSES, fit, frameAt, position } from './motions.js';
 import { lowersFirst } from './movements.js';
 
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15l12-7.5z" fill="currentColor"/></svg>';
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const REP_MS = 3700, QUICK_MS = 2000;
-
-/** The weights are painted in a colour that stands out from the ground behind them. */
-const WEIGHTS = { yellow: '#2f7df6', blue: '#ffc414', green: '#ffc414', orange: '#2f7df6', pink: '#ffc414', cyan: '#ffc414' };
-export const paint = colour => ({ ...LIGHT, ink: [0.067, 0.067, 0.075], cloth: [0.2, 0.2, 0.225], metal: [0.9, 0.9, 0.92], pad: [0.24, 0.24, 0.27], plate: rgb(WEIGHTS[colour]), kettlebell: rgb(WEIGHTS[colour]), dumbbell: [0.27, 0.27, 0.3], red: [0.93, 0.2, 0.15], pink: [0.98, 0.69, 0.65] });
 
 class Player {
   constructor() {
@@ -37,13 +32,18 @@ class Player {
     const motion = MOTIONS[exercise.id];
     // A deadlift from the floor starts at the bottom, others of its kind at the top.
     const rises = motion && exercise.movement === 'hinge' && motion.body(1).hips[1] > motion.body(0).hips[1] + 0.05;
-    return this.#show(holder, { motion, controls, onReady, colour: colourOf(exercise), muscles: [[exercise.muscle], exercise.others], lowers: lowersFirst(exercise.movement) && !rises,
+    return this.#show(holder, { motion, controls, onReady, muscles: [[exercise.muscle], exercise.others], lowers: lowersFirst(exercise.movement) && !rises,
       label: `How to do a ${exercise.name.toLowerCase()}. Use the left and right arrow keys to see it from another side.` });
   }
 
-  /** Celebrates. The muscles that worked are still red. */
-  cheer(holder, exercise, onReady, name = 'flex') {
-    return this.#show(holder, { motion: CHEERS[name], controls: false, onReady, colour: colourOf(exercise), muscles: exercise ? [[exercise.muscle], exercise.others] : [[], []], cheering: true, label: 'The figure celebrates' });
+  /** Stands and turns from the front to the back, with the trained muscles in red. */
+  stand(holder, main, others, label, onReady) {
+    return this.#show(holder, { motion: POSES.stand, controls: false, onReady, muscles: [main, others], posing: true, label });
+  }
+
+  /** Shows off the muscles that worked. */
+  flex(holder, exercise, onReady) {
+    return this.#show(holder, { motion: POSES.flex, controls: false, onReady, muscles: [[exercise.muscle], exercise.others], posing: true, label: 'The muscles this exercise trains' });
   }
 
   async #show(holder, scene) {
@@ -62,7 +62,6 @@ class Player {
       this.figure ??= new Figure(this.canvas, body);
       this.body = body;
       this.figure.setMuscles(...scene.muscles);
-      this.paint = paint(scene.colour);
       this.scene = scene;
       this.#resize();
       this.#draw();
@@ -137,6 +136,8 @@ class Player {
   #look(swing) {
     this.swing = swing;
     this.entered = 1;
+    // Someone who turns it themself doesn't want it to turn on its own as well.
+    if (this.scene?.motion.turns) this.playing = false;
     this.holder.dispatchEvent(new CustomEvent('turned'));
     if (this.scene && !this.loop) this.#draw();
   }
@@ -153,17 +154,17 @@ class Player {
 
   #draw() {
     if (!this.figure || !this.canvas.width) return;
-    const { body, canvas } = this, { motion, lowers, cheering } = this.scene, [turn, tilt] = motion.view;
+    const { body, canvas } = this, { motion, lowers, posing } = this.scene, [turn, tilt] = motion.view;
     // It turns into place once when the page opens.
-    const arrive = still.matches || cheering ? 0 : (1 - this.entered) ** 3 * 50, view = turn + this.swing + arrive;
+    const arrive = still.matches || posing ? 0 : (1 - this.entered) ** 3 * 50, view = turn + this.swing + arrive + (motion.turns?.(this.phase) ?? 0);
     if (this.camera?.turn !== view) this.camera = fit({ ...motion, view: [view, tilt] }, body.skeleton, canvas.width / canvas.height);
-    const { t, doing } = cheering ? { t: this.phase, doing: 'cheer' } : position(this.phase, { lowers, quick: motion.quick });
+    const { t, doing } = posing ? { t: this.phase, doing: 'pose' } : position(this.phase, { lowers, quick: motion.quick });
     this.#tell(doing);
     // Working muscles glow while they lift.
     this.glow = (this.glow ?? 0) + ((doing === 'lift' || doing === 'hold' ? 1 : 0) - (this.glow ?? 0)) * 0.12;
-    const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), colours = { ...this.paint, red: mix(this.paint.red, [1, 0.3, 0.12], this.glow), pink: mix(this.paint.pink, [1, 0.5, 0.42], this.glow) };
+    const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), colours = { ...STUDIO, red: mix(STUDIO.red, [1, 0.24, 0.16], this.glow) };
     const frame = frameAt(motion, t, body.skeleton, this.phase, doing === 'lower' ? 1 : 0);
-    this.figure.draw(frame, frame.things, this.camera, colours, (this.sharp ?? 1) * 1.55);
+    this.figure.draw(frame, frame.things, this.camera, colours, (this.sharp ?? 1) * 1.5);
   }
 
   /** When to breathe: in on the way down, out on the way up. */

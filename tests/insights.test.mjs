@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COLOURS, colourOf } from '../colours.js';
 import { Counter } from '../counter.js';
 import { effort, oneRep, records, streak, tempo, tempoText, week } from '../insights.js';
-import { EXERCISES, MUSCLES } from '../library.js';
+import { EXERCISES } from '../library.js';
 import { load, perSide } from '../plates.js';
 
 const DAY = 86_400_000, NOW = new Date(2026, 11, 30, 18).getTime(); // a Wednesday
@@ -23,8 +22,7 @@ test('Plates add up to the weight', () => {
     assert.ok(Math.abs(bar + 2 * plates.reduce((a, b) => a + b, 0) + rest - weight) < 0.01, `${weight} ${unit}`);
   }
 });
-test('Every exercise has a colour and a picture of its weight that can be drawn', () => {
-  for (const muscle of Object.keys(MUSCLES)) assert.ok(COLOURS[colourOf({ muscle })], muscle);
+test('Every exercise has a picture of its weight that can be drawn', () => {
   for (const item of [...EXERCISES, undefined]) for (const weight of [0, 1, 7.5, 20, 62.5, 180, 999]) for (const unit of ['kg', 'lb']) {
     const { svg, words } = load(item, weight, unit);
     assert.doesNotMatch(svg + words, /NaN|undefined|Infinity/, `${item?.id} ${weight}`);

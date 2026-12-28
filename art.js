@@ -1,6 +1,5 @@
 // Pictures: the drawings of each exercise, and the muscle map.
 import { BODY } from './body-map.js';
-import { colourOf } from './colours.js';
 import { EXERCISES, MUSCLES } from './library.js';
 
 const SIDES = { front: '0 0 724 1448', back: '724 0 724 1448' };
@@ -30,7 +29,6 @@ export function thumb(exercise) {
   const box = document.createElement('span');
   box.className = 'thumb';
   if (exercise) {
-    box.dataset.colour = colourOf(exercise);
     const i = PLACE.get(exercise.id), rows = Math.ceil(EXERCISES.length / THUMB.across);
     const picture = document.createElement('i');
     picture.style.backgroundSize = `${THUMB.across * 100}% ${rows * 100}%`;

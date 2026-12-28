@@ -1,16 +1,16 @@
-// Right after a set: the count as a poster, what was good about it, and the rest before the next one.
+// Right after a set: the numbers, what was good about it, and the rest before the next one.
 import { $, make } from './dom.js';
-import { colourOf } from './colours.js';
 import { exercise as find } from './library.js';
 import { effort, records, tempoText } from './insights.js';
-import { count, formatWeight, save } from './settings.js';
+import { formatNumber, save } from './settings.js';
+import { numbers } from './log.js';
 import { figure } from './player.js';
 import { dropReps } from './repbar.js';
 import { startRest } from './rest.js';
 import { fanfare } from './voice.js';
 import * as store from './store.js';
 
-let set = null, celebrated = null;
+let set = null, started = null;
 
 /** What's worth knowing about a set, as [title, text, kind]. Used here and on the page with the video. */
 export function facts(set, all) {
@@ -46,23 +46,22 @@ export async function open(id) {
   set = all.find(item => item.id === id);
   if (!set || !find(set.exercise)) return false;
   const item = find(set.exercise), page = $('done');
-  page.dataset.colour = colourOf(item);
   page.querySelector('h1').textContent = item.name;
-  $('doneCount').textContent = set.reps.length;
-  $('doneCount').dataset.digits = String(set.reps.length).length;
-  $('doneWeight').textContent = `${count(set.reps.length, 'rep')}, ${formatWeight(set.weight, set.unit).toLowerCase()}`;
+  const judged = set.reps.some(rep => rep.good !== undefined && !rep.manual);
+  $('doneStats').replaceChildren(...numbers([[set.reps.length, set.reps.length === 1 ? 'rep' : 'reps'], ...(set.weight ? [[formatNumber(set.weight), set.unit]] : []),
+    ...(judged ? [[set.reps.filter(rep => rep.good !== false).length, 'good form']] : [])]));
   showFacts($('doneFacts'), facts(set, all));
   return true;
 }
 
-/** Starts the show, once the page can be seen. Coming back to it later doesn't start the rest again. */
-export function celebrate() {
+/** Starts the figure and the rest, once the page can be seen. Coming back to it later doesn't start the rest again. */
+export function start() {
   const item = find(set.exercise), best = $('doneFacts').querySelector('.best');
   dropReps($('doneReps'), set.reps);
   $('doneMove').hidden = false;
-  figure().cheer($('doneMove'), item, works => { $('doneMove').classList.toggle('ready', works); $('doneMove').hidden = !works; }, best ? 'jump' : 'flex');
-  if (celebrated === set.id) return;
-  celebrated = set.id;
+  figure().flex($('doneMove'), item, works => { $('doneMove').classList.toggle('ready', works); $('doneMove').hidden = !works; });
+  if (started === set.id) return;
+  started = set.id;
   startRest();
   if (best) fanfare();
 }

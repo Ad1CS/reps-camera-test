@@ -4,7 +4,6 @@ import { $ } from './dom.js';
 import { JOINTS as J } from './body.js';
 import { exercise as find, withMovement } from './library.js';
 import { BodyArt } from './bodyart.js';
-import { colourOf, hexOf } from './colours.js';
 import { showReps } from './repbar.js';
 import { stopRest } from './rest.js';
 import { MOVEMENTS, lowersFirst } from './movements.js';
@@ -76,20 +75,18 @@ export function angleLabel(movement, points, measured) {
 
 function onFrame({ points, measured, now }) {
   if (phase !== 'recording') {
-    art.draw(points, now, { colour: hexOf(chosen) });
+    art.draw(points, now);
     if (phase === 'idle') message(placement(points, measured, chosen?.movement) ?? 'Ready when you are');
     return;
   }
 
   const { movement, count, state, measured: smooth, rep, justFound } = tracker.update(measured, now);
-  const exercise = chosen ?? (movement ? withMovement(movement)[0] : null);
   if (rep) {
     art.burst(now, rep.good);
     clank(rep.good);
   }
-  art.draw(points, now, { colour: hexOf(exercise), movement, labels: movement && points ? angleLabel(movement, points, smooth) : [] });
+  art.draw(points, now, { movement, labels: movement && points ? angleLabel(movement, points, smooth) : [] });
   showRail(movement, state);
-  if (justFound) $('live').dataset.colour = colourOf(exercise);
   showReps($('liveReps'), tracker.follower?.reps ?? [], { animate: true });
   $('score').textContent = clock((now - startedAt) / 1000);
   if (!chosen) $('liveName').textContent = movement ? MOVEMENTS[movement].name : 'Watching…';
@@ -250,7 +247,6 @@ export function open(newOnError) {
   $('score').textContent = formatWeight(settings.weight, settings.unit);
   $('score').className = '';
   $('checks').replaceChildren();
-  $('live').dataset.colour = colourOf(chosen);
   $('count').hidden = $('countdown').hidden = $('rail').hidden = $('liveReps').hidden = true;
   art.reset();
   stopRest();

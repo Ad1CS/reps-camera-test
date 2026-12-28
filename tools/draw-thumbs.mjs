@@ -22,8 +22,8 @@ const page = await browser.newPage();
 page.on('pageerror', error => console.log(String(error)));
 await page.goto(`http://localhost:${server.address().port}/blank`);
 const data = await page.evaluate(async () => {
-  const { Figure, loadBody } = await import('/figure.js'), { MOTIONS, fit, frameAt } = await import('/motions.js'), { EXERCISES } = await import('/library.js');
-  const { paint } = await import('/player.js'), { colourOf } = await import('/colours.js'), { THUMB } = await import('/art.js');
+  const { Figure, STUDIO, loadBody } = await import('/figure.js'), { MOTIONS, fit, frameAt } = await import('/motions.js'), { EXERCISES } = await import('/library.js');
+  const { THUMB } = await import('/art.js');
   const body = await loadBody('/'), big = document.createElement('canvas'), sheet = document.createElement('canvas');
   big.width = big.height = THUMB.size * 3;
   sheet.width = THUMB.size * THUMB.across;
@@ -34,7 +34,7 @@ const data = await page.evaluate(async () => {
     const motion = MOTIONS[exercise.id], camera = fit(motion, body.skeleton, 1), frame = frameAt(motion, exercise.movement === 'press' || exercise.movement === 'benchfly' ? 0.45 : 1, body.skeleton);
     camera.zoom *= 1.04;
     figure.setMuscles([exercise.muscle], exercise.others);
-    figure.draw(frame, frame.things, camera, paint(colourOf(exercise)), 5.4);
+    figure.draw(frame, frame.things, camera, STUDIO, 5.4);
     pen.drawImage(big, i % THUMB.across * THUMB.size, Math.floor(i / THUMB.across) * THUMB.size, THUMB.size, THUMB.size);
   });
   return sheet.toDataURL('image/webp', 0.74);

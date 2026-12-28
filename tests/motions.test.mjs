@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { EXERCISES } from '../library.js';
-import { CHEERS, MOTIONS, fit, frameAt, position } from '../motions.js';
+import { MOTIONS, POSES, fit, frameAt, position } from '../motions.js';
 import { Skeleton, dot, length, lerp, norm, sub, add } from '../pose.js';
 
 const data = fs.readFileSync(new URL('../figure.bin', import.meta.url)), size = data.readUInt32LE(0);
@@ -77,8 +77,8 @@ test('A rep plays smoothly, starts and ends at rest, and lowers more slowly than
     if (!quick) assert.ok(spent('lower') > spent('lift') * 1.3);
   }
 });
-test('The victory poses reach, stay in one piece and repeat without a jump', () => {
-  for (const [name, motion] of Object.entries(CHEERS)) {
+test('The poses reach, stay in one piece and repeat without a jump', () => {
+  for (const [name, motion] of Object.entries(POSES)) {
     let before = frameAt(motion, 0.999, skeleton);
     for (let i = 0; i < 200; i++) {
       const frame = frameAt(motion, i / 200, skeleton);
@@ -87,4 +87,6 @@ test('The victory poses reach, stay in one piece and repeat without a jump', () 
       before = frame;
     }
   }
+  for (let i = 1; i <= 1000; i++) assert.ok(Math.abs(POSES.stand.turns(i / 1000 - 1e-9) - POSES.stand.turns((i - 1) / 1000)) < 3);
+  assert.equal(Math.round(POSES.stand.turns(0.9999)), 360);
 });

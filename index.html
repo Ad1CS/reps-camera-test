@@ -8,9 +8,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Film your sets. Reps counts them, checks your form and keeps your training log.">
 <meta name="robots" content="noindex">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -24,11 +23,10 @@
 <body>
 
 <main id="log" class="page tabbed">
-  <header class="nav onstage"><span></span><b>Log</b><a href="#settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a7.6 7.6 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L14 2.5h-4l-.3 2.4a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.3 2.4h4l.3-2.4a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z"/></svg></a></header>
-  <div id="hero" class="stage"><div><h1></h1><p id="heroText"></p></div><div id="heroMove" class="figure"></div></div>
+  <header class="nav"><span></span><b>Log</b><a href="#settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a7.6 7.6 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L14 2.5h-4l-.3 2.4a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.3 2.4h4l.3-2.4a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z"/></svg></a></header>
+  <div id="hero"><div><h1></h1><dl id="heroStats" class="stats"></dl><p id="heroText"></p></div><div id="heroMove" class="figure"></div></div>
   <section id="week" hidden>
-    <div id="weekBar"></div>
-    <div id="parts"></div>
+    <ol id="days"></ol>
   </section>
   <div id="empty" hidden>
     <p>Film a set and it shows up here, with the video, the count and your form.</p>
@@ -44,8 +42,8 @@
 </main>
 
 <main id="exercise" class="page" hidden>
-  <header class="nav onstage"><button class="back" data-back="exercises"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Exercises</button><b></b><span></span></header>
-  <div class="stage"><h1></h1><p id="exMuscles"></p><div id="exMove" class="figure" hidden></div><p id="exHint" hidden>Drag to turn it around</p></div>
+  <header class="nav tint"><button class="back" data-back="exercises"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Exercises</button><b></b><span></span></header>
+  <div class="stage tint"><h1></h1><p id="exMuscles"></p><div id="exMove" class="figure" hidden></div><p id="exHint" hidden>Drag to turn it around</p></div>
   <section><h2>How to do it</h2><div id="exArt"></div><ol id="exSteps" class="steps"></ol></section>
   <section><h2>Common mistakes</h2><dl id="exAvoid" class="mistakes"></dl></section>
   <section><h2>Muscles</h2><div id="exBody" class="bodies"></div><p id="exKey" class="key"></p></section>
@@ -55,7 +53,7 @@
 </main>
 
 <main id="new" class="page grouped" hidden>
-  <header class="nav onstage solid"><button class="back text" data-back="">Cancel</button><b>New set</b><span></span></header>
+  <header class="nav solid"><button class="back text" data-back="">Cancel</button><b>New set</b><span></span></header>
   <div class="stage">
     <button id="newExercise" class="pickrow"></button>
     <div class="stepper">
@@ -102,12 +100,11 @@
 </main>
 
 <main id="done" class="page" hidden>
-  <header class="nav onstage"><button class="icon" data-back="" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><b></b><span></span></header>
+  <header class="nav"><button class="icon" data-back="" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><b></b><span></span></header>
+  <h1></h1>
   <div class="stage">
-    <p id="doneCount" aria-hidden="true"></p>
     <div id="doneMove" class="figure"></div>
-    <h1></h1>
-    <p id="doneWeight"></p>
+    <dl id="doneStats" class="stats"></dl>
     <div id="doneReps" class="repbar" aria-hidden="true"></div>
   </div>
   <div class="rest" hidden></div>

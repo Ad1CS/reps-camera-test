@@ -1,7 +1,6 @@
 // Screens and navigation:
 // # (log), #new, #record, #done-<id>, #set-<id>, #exercises, #exercise-<id>, #practise-<id>, #settings, #speed.
 import { $ } from './dom.js';
-import { EXERCISES } from './library.js';
 import * as camera from './camera.js';
 import * as record from './record.js';
 import * as coach from './coach.js';
@@ -11,7 +10,6 @@ import { openLog, playLog } from './log.js';
 import { openBrowse } from './browse.js';
 import { openExercise, playExercise } from './exercise.js';
 import { stopFigure } from './player.js';
-import { COLOURS } from './colours.js';
 import * as done from './done.js';
 import { openSetup } from './setup.js';
 import { openSettings } from './prefs.js';
@@ -35,11 +33,9 @@ function show(name, { keep = false } = {}) {
   shownHash = location.hash;
   scrollTo(0, keep ? scrolled[shownHash] ?? 0 : 0);
   watchTitle();
-  // The bar above the page takes the colour of the stage.
-  const colour = $(name).querySelector('.onstage') && COLOURS[$(name).dataset.colour];
-  themes.forEach((tag, i) => { tag.content = colour || plain[i]; });
+  // Safari colours its own bar above the page like the top of the page.
+  document.querySelector('meta[name=theme-color]').content = { exercise: '#eff3fa', live: '#000000', new: '#ffffff', set: '#f3f5f9', settings: '#f3f5f9' }[name] ?? '#ffffff';
 }
-const themes = [...document.querySelectorAll('meta[name=theme-color]')], plain = themes.map(tag => tag.content);
 
 /** The small title in the top bar appears once the big one has scrolled under it. */
 function watchTitle() {
@@ -91,7 +87,7 @@ async function route() {
       found = coach.open(id, showProblem);
     } else if (hash.startsWith('done-')) {
       found = await done.open(id);
-      if (mine === turn && found) { show('done'); done.celebrate(); }
+      if (mine === turn && found) { show('done'); done.start(); }
     } else if (hash.startsWith('set-')) {
       found = await review.open(id);
       if (mine === turn && found) show('set');
@@ -136,14 +132,4 @@ if ('serviceWorker' in navigator) {
     updating = true;
   });
   navigator.serviceWorker.register('sw.js').catch(error => console.warn('Offline use unavailable', error));
-  // Once everything is quiet, fetch the drawings too, so all exercises can be looked up without internet.
-  navigator.serviceWorker.ready.then(async () => {
-    await new Promise(resolve => setTimeout(resolve, 6000));
-    if (navigator.connection?.saveData) return;
-    const names = [...new Set(EXERCISES.map(item => item.art).filter(Boolean))].flatMap(art => [1, 2].map(step => `img/${art}-${step}.svg`));
-    for (let i = 0; i < names.length; i += 8) {
-      while (screen === 'live') await new Promise(resolve => setTimeout(resolve, 3000));
-      await Promise.all(names.slice(i, i + 8).map(name => caches.match(name).then(saved => saved ?? fetch(name)).catch(() => {})));
-    }
-  });
 }

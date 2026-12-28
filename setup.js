@@ -2,7 +2,6 @@
 import { $, arrow, make } from './dom.js';
 import { MUSCLES, exercise as find } from './library.js';
 import { MOVEMENTS, filming } from './movements.js';
-import { colourOf } from './colours.js';
 import { load } from './plates.js';
 import { thumb } from './art.js';
 import { pickExercise } from './browse.js';
@@ -33,7 +32,6 @@ const putWeight = weight => { $('weight').value = weight ? String(weight) : ''; 
 
 function showExercise() {
   const item = find(settings.exercise);
-  $('new').dataset.colour = colourOf(item);
   $('newExercise').replaceChildren(thumb(item), make('span', {},
     make('b', { textContent: item?.name ?? 'Detect automatically' }),
     make('span', { textContent: item ? `${MUSCLES[item.muscle]}, ${item.gear.toLowerCase()}` : 'Tap to choose. The count is most reliable when you do.' })), arrow());

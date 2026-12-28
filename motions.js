@@ -964,24 +964,25 @@ export function position(phase, { lowers = true, quick = false } = {}) {
   return { t: 0, doing: 'rest' };
 }
 
-// ---------- Celebrating after a set ----------
+// ---------- Standing still ----------
 
 const beat = (t, n = 1) => (1 - Math.cos(t * n * Math.PI * 2)) / 2;
-export const CHEERS = {
-  /** Both arms up, biceps out, with a little squeeze. */
-  flex: {
-    view: [14, 6], lasts: 2600,
-    body: t => ({ hips: [0, TALL - 0.02 - 0.025 * beat(t, 2), 0], pelvis: { lean: -2, turn: 9 * sin(t * 360) }, chest: { lean: -6 - 3 * beat(t, 2), side: 5 * sin(t * 360) }, head: { lean: 4, turn: 22 * sin(t * 360) } }),
-    feet: () => sides(s => ({ at: [s * 0.2, ANKLE, 0], toe: [s * 0.35, 0, 1], knee: [s * 0.35, 0, 1] })),
-    hands: (t, T) => { const k = beat(t, 2); return sides(s => ({ at: T.chest(s * mix(0.4, 0.36, k), mix(0.24, 0.27, k), 0.05), thumb: T.chestWay([-s * 0.35, 0, 1]), elbow: T.chestWay([s, 0.12, 0]) })); },
+export const POSES = {
+  /** Shows the front, turns around, shows the back, and turns back again. */
+  stand: {
+    view: [0, 4], lasts: 11_000,
+    turns: phase => phase < 0.36 ? 0 : phase < 0.5 ? 180 * ease((phase - 0.36) / 0.14) : phase < 0.86 ? 180 : 180 + 180 * ease((phase - 0.86) / 0.14),
+    body: t => ({ hips: [0, TALL, 0], pelvis: { lean: 0 }, chest: { lean: -1 - 1.2 * beat(t, 3) }, shrug: 0.004 * beat(t, 3) }),
+    feet: standing(0.16, 0.28),
+    hands: (t, T) => sides(s => ({ at: add(hang(T, s, s * 0.35, 0.05), [0, 0.05, 0]), thumb: [-s * 0.5, 0, 1], elbow: [s * 0.5, 0, -1], open: true })),
     things: () => [],
   },
-  /** Jumps with both fists in the air. */
-  jump: {
-    view: [-16, 5], lasts: 1250,
-    body: t => { const up = Math.max(0, sin((t - 0.32) / 0.5 * 180)) * (t > 0.32 && t < 0.82 ? 1 : 0), dip = t < 0.32 ? beat(t / 0.32) : t > 0.82 ? beat((t - 0.82) / 0.18) * 0.8 : 0; return { hips: [0, TALL - 0.015 - 0.2 * dip + 0.27 * up, -0.06 * dip], pelvis: { lean: 16 * dip - 5 * up }, chest: { lean: 20 * dip - 9 * up }, head: { lean: -8 * dip } }; },
-    feet: (t, T) => { const up = Math.max(0, sin((t - 0.32) / 0.5 * 180)) * (t > 0.32 && t < 0.82 ? 1 : 0); return sides(s => ({ at: [s * (0.14 + 0.06 * up), ANKLE + 0.27 * up + (s > 0 ? 0.13 : 0.02) * up, (s > 0 ? -0.2 : -0.04) * up], toe: [s * 0.2, -0.75 * up, 1], up: [0, 1, 0.75 * up], knee: [s * 0.25, 0, 1] })); },
-    hands: (t, T) => { const high = t < 0.3 ? 1 - beat(t / 0.6) : t < 0.46 ? beat((t - 0.3) / 0.32) : 1; return sides(s => ({ at: add(lerp(T.chest(s * 0.3, -0.36, 0.16), T.chest(s * (s > 0 ? 0.3 : 0.36), s > 0 ? 0.6 : 0.52, 0.06), high), [s * 0.16, 0, 0.3], sin(high * 180)), thumb: [-s * 0.25, sin(high * 180), cos(high * 180)], elbow: [s, -0.2 * (1 - high), 0.2 - 0.5 * (1 - high)] })); },
+  /** Both arms up, biceps out, with a little squeeze. */
+  flex: {
+    view: [14, 6], lasts: 3400,
+    body: t => ({ hips: [0, TALL - 0.02 - 0.012 * beat(t, 2), 0], pelvis: { lean: -2, turn: 6 * sin(t * 360) }, chest: { lean: -6 - 2 * beat(t, 2), side: 3 * sin(t * 360) }, head: { lean: 4, turn: 14 * sin(t * 360) } }),
+    feet: () => sides(s => ({ at: [s * 0.2, ANKLE, 0], toe: [s * 0.35, 0, 1], knee: [s * 0.35, 0, 1] })),
+    hands: (t, T) => { const k = beat(t, 2); return sides(s => ({ at: T.chest(s * mix(0.4, 0.36, k), mix(0.24, 0.27, k), 0.05), thumb: T.chestWay([-s * 0.35, 0, 1]), elbow: T.chestWay([s, 0.12, 0]) })); },
     things: () => [],
   },
 };
