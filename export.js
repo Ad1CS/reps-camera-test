@@ -54,8 +54,6 @@ export async function thumbnail(blob, time) {
 export function makeVideo(blob, set, onProgress) {
   let conversion, cancelled = false;
   const work = async () => {
-    // The typeface has to be ready, or the first frames would use a fallback.
-    await Promise.all(['850 40px Archivo', '780 40px Archivo', '650 40px Archivo'].map(font => document.fonts.load(font)));
     const input = open(blob);
     try {
       const canvas = document.createElement('canvas');

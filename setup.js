@@ -1,0 +1,75 @@
+// Before a set: which exercise, how heavy, and where to put the phone.
+import { $, arrow, make } from './dom.js';
+import { MUSCLES, exercise as find } from './library.js';
+import { MOVEMENTS, filming } from './movements.js';
+import { thumb } from './art.js';
+import { pickExercise } from './browse.js';
+import { choices } from './dialog.js';
+import { dayName, setText } from './log.js';
+import { parseWeight, save, settings, stepWeight } from './settings.js';
+import { unlock } from './voice.js';
+import * as store from './store.js';
+
+let sets = [];
+const last = () => sets.find(set => settings.exercise && find(set.exercise)?.id === find(settings.exercise)?.id);
+
+function showWeight() {
+  const weight = parseWeight($('weight').value);
+  const before = last();
+  $('weightUnit').textContent = settings.unit;
+  $('weightHint').textContent = weight === null ? 'Enter a number from 0 to 999' : before ? `Last time: ${setText(before)}` : weight ? '' : 'Bodyweight';
+  $('weightHint').classList.toggle('wrong', weight === null);
+  $('openCamera').disabled = weight === null;
+}
+const putWeight = weight => { $('weight').value = weight ? String(weight) : ''; showWeight(); };
+
+function showExercise() {
+  const item = find(settings.exercise);
+  $('newExercise').replaceChildren(thumb(item), make('span', {},
+    make('b', { textContent: item?.name ?? 'Detect automatically' }),
+    make('span', { textContent: item ? `${MUSCLES[item.muscle]}, ${item.gear.toLowerCase()}` : 'Tap to choose. The count is most reliable when you do.' })), arrow());
+  $('newTip').textContent = item ? filming(item.movement) + (MOVEMENTS[item.movement].faint ? ' This movement is small, so check the count afterwards.' : '')
+    : 'Put the phone 2 to 3 metres away, in front of you and off to one side. Your whole body should be in the picture.';
+  const recent = [...new Set(sets.map(set => find(set.exercise)?.id).filter(Boolean))].filter(id => id !== item?.id).slice(0, 8);
+  $('recent').replaceChildren(...recent.map(id => {
+    const button = make('button', { textContent: find(id).name });
+    button.addEventListener('click', () => choose(id));
+    return button;
+  }));
+}
+
+/** Changing the exercise also brings back the weight used last time. */
+function choose(id) {
+  save({ exercise: id });
+  const before = last();
+  if (before) {
+    save({ unit: before.unit });
+    putWeight(before.weight);
+  }
+  showExercise();
+  showWeight();
+}
+
+export async function openSetup() {
+  sets = await store.all();
+  if (settings.exercise && !find(settings.exercise)) save({ exercise: '' });
+  putWeight(last()?.weight ?? settings.weight);
+  $('sound').checked = settings.sound;
+  choices($('timerChoice'), [[3, '3'], [5, '5'], [10, '10']], settings.countdown, countdown => save({ countdown }));
+  showExercise();
+}
+
+$('newExercise').addEventListener('click', async () => {
+  const id = await pickExercise({ detect: true });
+  if (id !== null) choose(id);
+});
+$('weight').addEventListener('input', showWeight);
+$('weight').addEventListener('focus', () => $('weight').select());
+$('weight').addEventListener('keydown', event => { if (event.key === 'Enter') $('weight').blur(); });
+$('less').addEventListener('click', () => putWeight(stepWeight(parseWeight($('weight').value) ?? 0, -1, settings.unit)));
+$('more').addEventListener('click', () => putWeight(stepWeight(parseWeight($('weight').value) ?? 0, 1, settings.unit)));
+$('openCamera').addEventListener('click', () => {
+  save({ weight: parseWeight($('weight').value), sound: $('sound').checked });
+  unlock();
+  location.hash = 'record';
+});

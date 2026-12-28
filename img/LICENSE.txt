@@ -1,0 +1,7 @@
+The exercise drawings in this folder are by Everkinetic (Greg Priday and contributors),
+https://github.com/everkinetic/data, licensed under Creative Commons Attribution-ShareAlike 4.0
+International: https://creativecommons.org/licenses/by-sa/4.0/
+
+They were adapted for this app: the background was removed, the two pictures of each exercise were
+given the same size and put in order, and eight were traced from the original images.
+The adapted drawings are available under the same licence.

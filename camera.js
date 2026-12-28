@@ -1,8 +1,9 @@
 // Camera, body tracking and the frame loop. Screens plug in through `start({ onFrame, ... })`.
 import { PoseLandmarker } from './vendor/vision_bundle.mjs';
+import { $ } from './dom.js';
+import { measure } from './body.js';
 import { settings as saved, save } from './settings.js';
 
-const $ = id => document.getElementById(id);
 export const video = $('video');
 export const canvas = $('canvas');
 export const ctx = canvas.getContext('2d');
@@ -236,7 +237,9 @@ function track() {
   const cost = performance.now() - now;
   if (handlers.paintPicture) ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
   else ctx.clearRect(0, 0, canvas.width, canvas.height);
-  handlers.onFrame({ points: result.landmarks[0] ?? null, world: result.worldLandmarks[0] ?? null, now, cost });
+  const points = result.landmarks[0] ?? null, world = result.worldLandmarks[0] ?? null;
+  const measured = world && measure(world, points.map(point => point.visibility), points, video.videoWidth / video.videoHeight);
+  handlers.onFrame({ points, world, measured, now, cost });
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -268,19 +271,21 @@ export function drawBody(points, { wrong = [], labels = [] } = {}) {
     ctx.stroke();
   };
   const isWrong = ([a, b]) => wrong.some(([c, d]) => a === c && b === d);
-  lines(BONES, '#17191c', 2);
-  lines(BONES.filter(bone => !isWrong(bone)), '#fff', 1.2);
-  lines(BONES.filter(isWrong), '#ff3b2f', 1.6);
-  ctx.font = `750 ${unit * 5.5}px Archivo, system-ui, sans-serif`;
+  lines(BONES, 'rgba(0,0,0,.45)', 1.5);
+  lines(BONES.filter(bone => !isWrong(bone)), '#fff', 0.85);
+  lines(BONES.filter(isWrong), '#ff4a3d', 1.3);
+  ctx.fillStyle = '#fff';
+  for (const i of new Set(BONES.flat())) if (visible(i)) { ctx.beginPath(); ctx.arc(x(i), y(i), unit * 1.05, 0, Math.PI * 2); ctx.fill(); }
+  ctx.font = `600 ${unit * 4.6}px -apple-system, system-ui, 'Segoe UI', sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   for (const [i, text] of labels) {
     if (!visible(i)) continue;
-    const w = ctx.measureText(text).width + unit * 3, h = unit * 7.5;
+    const w = ctx.measureText(text).width + unit * 3, h = unit * 6.6;
     const left = Math.min(x(i) + unit * 3, width - w - unit), top = y(i) - h / 2;
-    ctx.fillStyle = '#17191c';
+    ctx.fillStyle = 'rgba(0,0,0,.6)';
     ctx.beginPath();
-    ctx.roundRect(left, top, w, h, unit * 1.5);
+    ctx.roundRect(left, top, w, h, unit * 1.6);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.fillText(text, left + unit * 1.5, y(i) + unit * 0.3);

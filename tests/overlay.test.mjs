@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { drawOverlay, duration, stateAt } from '../overlay.js';
 import { clock, convert, count, formatWeight, parseWeight, stepWeight } from '../settings.js';
 
-const set = { exercise: 'squat', weight: 80, unit: 'kg', trim: { start: 1, end: 12 }, reps: [{ start: 2, hard: 3, end: 4 }, { start: 5, hard: 6, end: 7 }, { start: 8, hard: 9, end: 10 }] };
+const set = { exercise: 'back-squat', weight: 80, unit: 'kg', trim: { start: 1, end: 12 }, reps: [{ start: 2, hard: 3, end: 4 }, { start: 5, hard: 6, end: 7 }, { start: 8, hard: 9, end: 10 }] };
 
 test('The count changes exactly when a rep ends', () => {
   assert.equal(stateAt(set, 3.999).count, 0);

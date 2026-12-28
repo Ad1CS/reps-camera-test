@@ -12,6 +12,13 @@ test('Everything the app loads is available offline', () => {
   for (const name of listed) assert.ok(name === './' || fs.existsSync(new URL(name, root)), `${name} doesn't exist`);
   for (const name of code.filter(name => name.endsWith('.js'))) for (const [, path] of read(name).matchAll(/from '\.\/([^']+)'/g)) assert.ok(listed.has(path), `${path}, used by ${name}`);
 });
+test('Every word in the page is readable by screen readers: buttons have names', () => {
+  for (const [button] of read('index.html').matchAll(/<button[^>]*>(?:(?!<\/button>)[\s\S])*<\/button>/g)) {
+    const text = button.replace(/<[^>]+>/g, '').trim();
+    const filled = /id="(newExercise|setExercise|voice|timer|confirmYes)"/.test(button);
+    assert.ok(text || /aria-label=/.test(button) || filled, button);
+  }
+});
 test('The page only talks to itself', () => {
   const policy = read('index.html').match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(policy, /default-src 'none'/);

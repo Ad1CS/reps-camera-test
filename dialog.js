@@ -1,4 +1,4 @@
-const $ = id => document.getElementById(id);
+import { $ } from './dom.js';
 
 /** Asks before something that can't be undone. Resolves to true or false. */
 export function confirm(title, text, yes) {
@@ -13,9 +13,9 @@ export function confirm(title, text, yes) {
 $('confirmYes').addEventListener('click', () => $('confirm').close('yes'));
 $('confirmNo').addEventListener('click', () => $('confirm').close('no'));
 
-/** A row of buttons where one is chosen. */
+/** A row of buttons where one is chosen. `options` is a list of [value, text]. */
 export function choices(holder, options, chosen, onChoose) {
-  holder.replaceChildren(...Object.entries(options).map(([value, text]) => {
+  holder.replaceChildren(...options.map(([value, text]) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = text;

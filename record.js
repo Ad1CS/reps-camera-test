@@ -1,19 +1,21 @@
 // Records a set: countdown, video, live exercise detection and rep counting, then saves everything.
 import * as camera from './camera.js';
-import { EXERCISES, JOINTS as J, measure } from './form.js';
-import { SetTracker } from './detect.js';
+import { $ } from './dom.js';
+import { JOINTS as J } from './body.js';
+import { exercise as find, withMovement } from './library.js';
+import { MOVEMENTS } from './movements.js';
+import { SetTracker } from './follow.js';
 import { placement } from './placement.js';
 import { defaultTrim } from './edit.js';
-import { clock, nextCountdown, settings } from './settings.js';
+import { clock, formatWeight, nextCountdown, settings } from './settings.js';
 import { inspect, thumbnail, tidy } from './export.js';
 import { beep, hush, say, unlock } from './voice.js';
 import * as store from './store.js';
 
-const $ = id => document.getElementById(id);
 const FEEDBACK_MS = 2200;
 
 let phase = 'idle'; // idle, countdown, recording, saving
-let ready = false, tracker = null, recording = null, countdownTimer = 0, startedAt = 0;
+let ready = false, chosen = null, tracker = null, recording = null, countdownTimer = 0, startedAt = 0;
 let lastRep = null, shownCount = -1, onError = null, current = 0;
 
 function message(text, kind = '') {
@@ -27,8 +29,10 @@ function showControls() {
   shutter.className = { countdown: 'wait', recording: 'on' }[phase] ?? '';
   shutter.disabled = !ready || phase === 'saving';
   shutter.setAttribute('aria-label', { countdown: 'Cancel', recording: 'Stop recording' }[phase] ?? 'Start recording');
-  $('flipRecord').disabled = $('timer').disabled = !ready || phase !== 'idle';
-  $('timer').textContent = `${settings.countdown} s timer`;
+  $('flip').disabled = $('timer').disabled = !ready || phase !== 'idle';
+  $('flip').hidden = $('timer').hidden = phase === 'recording' || phase === 'saving';
+  $('timer').textContent = `${settings.countdown} s`;
+  $('timer').setAttribute('aria-label', `Countdown ${settings.countdown} seconds`);
   $('leave').hidden = phase === 'recording' || phase === 'saving';
 }
 
@@ -44,39 +48,36 @@ function showCount(count) {
   shownCount = count;
 }
 
-function onFrame({ points, world, now }) {
-  const measured = world ? measure(world, points.map(point => point.visibility)) : null;
-  const chosen = EXERCISES[tracker?.exercise ?? settings.exercise] ?? null;
+/** The joint this movement is counted by, with its angle, if it's an angle at all. */
+export function angleLabel(movement, points, measured) {
+  const [key] = MOVEMENTS[movement].signal;
+  const joint = { knee: 'knee', elbow: 'elbow', hip: 'hip', arm: 'shoulder' }[key];
+  if (!joint || !measured || measured[key] === null) return [];
+  const side = points[J[joint + 'L']].visibility >= points[J[joint + 'R']].visibility ? 'L' : 'R';
+  return [[J[joint + side], `${Math.round(measured[key])}°`]];
+}
 
+function onFrame({ points, measured, now }) {
   if (phase !== 'recording') {
     if (points) camera.drawBody(points);
-    if (phase === 'idle') message(placement(points, measured, chosen) ?? 'You’re in the picture. Press record');
+    if (phase === 'idle') message(placement(points, measured, chosen?.movement) ?? 'Ready when you are');
     return;
   }
 
-  const { exercise, count, state, rep, justFound } = tracker.update(measured, now);
-  const info = EXERCISES[exercise];
-  if (points) {
-    const labels = [];
-    if (info && state?.value) {
-      const side = points[J.kneeL].visibility + points[J.elbowL].visibility >= points[J.kneeR].visibility + points[J.elbowR].visibility ? 'L' : 'R';
-      labels.push([J[info.target.joint + side], `${Math.round(state.value)}°`]);
-    }
-    camera.drawBody(points, { labels });
-  }
-
+  const { movement, count, measured: smooth, rep, justFound } = tracker.update(measured, now);
+  if (points) camera.drawBody(points, { labels: movement ? angleLabel(movement, points, smooth) : [] });
   $('score').textContent = clock((now - startedAt) / 1000);
-  $('liveName').textContent = info?.name ?? 'Watching…';
+  if (!chosen) $('liveName').textContent = movement ? MOVEMENTS[movement].name : 'Watching…';
   showCount(count);
 
   if (rep) {
-    lastRep = { ...rep, at: now };
+    lastRep = { good: rep.good, cue: rep.cue, at: now };
     const spoken = rep.good ? String(count) : `${count}. ${rep.cue}`;
-    say(justFound ? `${info.name}. ${spoken}` : spoken, { always: true });
+    say(justFound && !chosen ? `${MOVEMENTS[movement].name}. ${spoken}` : spoken, { always: true });
   }
-  if (lastRep && now - lastRep.at < FEEDBACK_MS) return message(lastRep.good ? `Rep ${count}` : lastRep.cue, lastRep.good ? 'good' : 'fix');
-  const problem = placement(points, measured);
-  message(info ? (points ? 'Keep going' : 'I can’t see you') : problem ?? 'Do a rep and I’ll work out the exercise');
+  if (lastRep && !lastRep.good && now - lastRep.at < FEEDBACK_MS) return message(lastRep.cue, 'fix');
+  const problem = placement(points, measured, movement);
+  message(problem ?? (movement ? '' : 'Do a rep and I’ll work out the exercise'));
 }
 
 // ---------- Countdown and recording ----------
@@ -93,6 +94,7 @@ function startCountdown() {
     countdownTimer = setTimeout(tick, 1000);
   };
   message('Get into position');
+  $('score').textContent = '';
   tick();
   showControls();
 }
@@ -121,12 +123,13 @@ function startRecording() {
   recorder.addEventListener('stop', () => { if (phase === 'recording') finish(); });
   recorder.start(1000);
   recording = { recorder, stopped };
-  tracker = new SetTracker(settings.exercise || null);
+  tracker = new SetTracker(chosen?.movement ?? null, chosen ?? undefined);
   lastRep = null;
   shownCount = -1;
   startedAt = performance.now();
   phase = 'recording';
   $('count').hidden = false;
+  $('score').className = 'on';
   showCount(0);
   beep(1320, 0.35);
   showControls();
@@ -151,18 +154,18 @@ async function finish() {
     const { duration, width, height } = await inspect(blob);
     // The recording's last picture is from the moment it was stopped, which ties both clocks together.
     const toVideo = time => Math.max(0, time - stoppedAt + duration * 1000);
-    const { exercise, confidence, reps } = tracker.result();
+    const { movement, confidence, reps, maybe } = tracker.result();
     const inVideo = reps.map(rep => ({
       start: toVideo(rep.start) / 1000, hard: toVideo(rep.hard) / 1000, end: Math.min(toVideo(rep.end) / 1000, duration), good: rep.good, cue: rep.cue,
     }));
     const set = {
-      id: crypto.randomUUID(), createdAt: Date.now(), exercise, confidence, chosen: !!settings.exercise,
+      id: crypto.randomUUID(), createdAt: Date.now(), exercise: chosen?.id ?? await likely(movement), movement, confidence, maybe, chosen: !!chosen,
       weight: settings.weight, unit: settings.unit, reps: inVideo, trim: defaultTrim(inVideo, duration),
       duration, width, height, size: blob.size, thumb: null,
     };
     set.thumb = await thumbnail(blob, inVideo[0]?.hard ?? duration / 2).catch(() => null);
-    const frames = tracker.frames.map(frame => Object.fromEntries(
-      Object.entries({ ...frame, time: toVideo(frame.time) }).map(([key, value]) => [key, typeof value === 'number' ? Math.round(value * 100) / 100 : value])));
+    const frames = tracker.raw.map(([time, measured]) => [Math.round(toVideo(time)), measured && Object.fromEntries(
+      Object.entries(measured).map(([key, value]) => [key, value === null ? null : Math.round(value * 1000) / 1000]))]);
     await store.add(set, { blob, frames });
     store.protect();
     phase = 'idle';
@@ -170,6 +173,13 @@ async function finish() {
   } catch (error) {
     fail(error.message);
   }
+}
+
+/** A recognised movement still has many exercises. The one done most recently is the best guess, then the most common. */
+async function likely(movement) {
+  if (!movement) return null;
+  const before = (await store.all()).map(set => find(set.exercise)).find(item => item?.movement === movement);
+  return (before ?? withMovement(movement)[0]).id;
 }
 
 function fail(text) {
@@ -184,10 +194,12 @@ export function open(newOnError) {
   phase = 'idle';
   ready = false;
   tracker = null;
-  $('liveName').textContent = 'Get set up';
-  $('score').textContent = '';
+  chosen = find(settings.exercise);
+  $('liveName').textContent = chosen?.name ?? 'Any exercise';
+  $('score').textContent = formatWeight(settings.weight, settings.unit);
+  $('score').className = '';
   $('checks').replaceChildren();
-  $('depth').hidden = $('count').hidden = $('countdown').hidden = true;
+  $('count').hidden = $('countdown').hidden = true;
   message('');
   showControls();
   camera.start({
@@ -204,10 +216,9 @@ export function close() {
   if (phase === 'countdown') cancelCountdown();
   // Leaving in the middle of a recording, for example with the back gesture, still keeps it.
   if (phase === 'recording') finish();
-  $('leave').hidden = false;
+  $('leave').hidden = $('flip').hidden = $('timer').hidden = $('flip').disabled = false;
   hush();
 }
 
 $('shutter').addEventListener('click', () => ({ idle: startCountdown, countdown: cancelCountdown, recording: finish })[phase]?.());
-$('flipRecord').addEventListener('click', camera.flip);
 $('timer').addEventListener('click', () => { nextCountdown(); showControls(); });

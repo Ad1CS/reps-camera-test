@@ -1,17 +1,15 @@
 // The graphics burned into the shared video. A pure function of time, used for both the preview and the export,
 // so what you see is what you get.
-import { EXERCISES } from './form.js';
+import { exercise } from './library.js';
 import { clock, formatWeight } from './settings.js';
 
-const YELLOW = '#f7c600', INK = '#17191c';
-const POP = 0.45; // seconds the number takes to land
+const FONT = '-apple-system, system-ui, "Segoe UI", sans-serif';
+const ROLL = 0.38; // seconds for one number to replace the other
 
 const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const settle = t => 1 - Math.pow(1 - clamp(t), 3);
-/** Overshoots slightly, then lands: 0 to 1. */
-const spring = t => t >= 1 ? 1 : 1 - Math.exp(-6 * t) * Math.cos(9 * t);
 
-export const title = set => EXERCISES[set.exercise]?.name ?? 'Set';
+export const title = set => exercise(set.exercise)?.name ?? 'Set';
 
 /** Set time runs from the start of the first rep to the end of the last. */
 export function duration(set) {
@@ -39,85 +37,69 @@ export function drawOverlay(ctx, width, height, set, time) {
   const tall = height > width;
   const left = unit * 6, right = width - unit * 6;
   // On an upright video, Instagram and TikTok cover the bottom fifth with their own buttons.
-  const bottom = height - (tall ? height * 0.19 : unit * 7);
-  const box = unit * 27, top = bottom - box;
-  const enter = settle((time - set.trim.start) / 0.5);
-
-  ctx.save();
-  ctx.textBaseline = 'alphabetic';
-  ctx.lineJoin = 'round';
-
-  const shade = ctx.createLinearGradient(0, top - unit * 12, 0, height);
-  shade.addColorStop(0, 'rgba(23,25,28,0)');
-  shade.addColorStop(0.4, 'rgba(23,25,28,.45)');
-  shade.addColorStop(1, 'rgba(23,25,28,.6)');
-  ctx.globalAlpha = enter;
-  ctx.fillStyle = shade;
-  ctx.fillRect(-width, top - unit * 12, width * 3, height - top + unit * 12);
-  ctx.translate(-unit * 8 * (1 - enter), 0);
-
-  // The count: a yellow plate that jumps each time a rep is finished.
-  const landing = clamp(sinceRep / POP);
-  const jump = 1 + 0.16 * (1 - settle(landing));
-  ctx.save();
-  ctx.translate(left + box / 2, top + box / 2);
-  ctx.scale(jump, jump);
-  ctx.fillStyle = YELLOW;
-  ctx.beginPath();
-  ctx.roundRect(-box / 2, -box / 2, box, box, unit * 2.4);
-  ctx.fill();
-  ctx.clip();
-  ctx.fillStyle = INK;
-  ctx.textAlign = 'center';
-  const digits = value => {
-    const text = String(value);
-    let size = unit * 22;
-    ctx.font = `850 ${size}px Archivo, system-ui, sans-serif`;
-    const wide = ctx.measureText(text).width;
-    if (wide > box * 0.82) size *= box * 0.82 / wide;
-    ctx.font = `850 ${size}px Archivo, system-ui, sans-serif`;
-    return [text, size * 0.35];
+  const bottom = height - (tall ? height * 0.185 : unit * 7);
+  const appear = settle((time - set.trim.start) / 0.6);
+  const text = (size, weight, value, x, y, align = 'left') => {
+    ctx.font = `${weight} ${unit * size}px ${FONT}`;
+    ctx.textAlign = align;
+    ctx.fillText(value, x, y);
+    return ctx.measureText(value).width;
   };
-  const roll = landing < 1 ? spring(landing) : 1;
-  if (count > 0 && roll < 1) {
-    const [text, middle] = digits(count - 1);
-    ctx.fillText(text, 0, middle - box * roll);
-  }
-  const [text, middle] = digits(count);
-  ctx.fillText(text, 0, middle + box * (count > 0 ? 1 - roll : 0));
-  ctx.restore();
 
-  // Name, weight and time.
-  const textLeft = left + box + unit * 4.5;
-  ctx.textAlign = 'left';
+  ctx.save();
+  ctx.globalAlpha = appear;
+  ctx.textBaseline = 'alphabetic';
+  const top = bottom - unit * 46;
+  const shade = ctx.createLinearGradient(0, top, 0, height);
+  shade.addColorStop(0, 'rgba(0,0,0,0)');
+  shade.addColorStop(0.55, 'rgba(0,0,0,.42)');
+  shade.addColorStop(1, 'rgba(0,0,0,.55)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, top, width, height - top);
   ctx.fillStyle = '#fff';
-  let nameSize = unit * 9.4;
-  ctx.font = `780 ${nameSize}px Archivo, system-ui, sans-serif`;
-  const nameWidth = ctx.measureText(title(set)).width;
-  if (nameWidth > right - textLeft) nameSize *= (right - textLeft) / nameWidth;
-  ctx.font = `780 ${nameSize}px Archivo, system-ui, sans-serif`;
-  ctx.fillText(title(set), textLeft, top + unit * 9);
+  ctx.shadowColor = 'rgba(0,0,0,.35)';
+  ctx.shadowBlur = unit * 1.6;
 
-  ctx.font = `650 ${unit * 6}px Archivo, system-ui, sans-serif`;
-  const weight = formatWeight(set.weight, set.unit);
-  ctx.fillText(weight, textLeft, top + unit * 17.2);
-  ctx.textAlign = 'right';
-  ctx.fillText(clock(elapsed), right, top + unit * 17.2);
+  // Reps: the old number rolls up and out while the new one comes in from below.
+  const line = bottom - unit * 7, tallNumber = unit * 24;
+  const roll = settle(sinceRep / ROLL);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, line - unit * 21.5, width, unit * 24);
+  ctx.clip();
+  const number = (value, shift, alpha) => {
+    ctx.globalAlpha = appear * alpha;
+    ctx.font = `700 ${tallNumber}px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(value, left - unit * 1.2, line + shift);
+  };
+  if (roll < 1) number(String(count - 1), -unit * 22 * roll, 1 - roll);
+  number(String(count), roll < 1 ? unit * 22 * (1 - roll) : 0, roll);
+  ctx.restore();
+  ctx.font = `700 ${tallNumber}px ${FONT}`;
+  // Room for the final count, so nothing moves when it reaches two digits.
+  const beside = left + Math.max(ctx.measureText('0'.repeat(String(set.reps.length).length)).width, ctx.measureText(String(count)).width) + unit * 2.4;
 
-  // One block per rep. The current one fills up as the rep is done.
+  const name = title(set);
+  let size = 6.4;
+  ctx.font = `600 ${unit * size}px ${FONT}`;
+  size *= Math.min(1, (right - beside) / ctx.measureText(name).width);
+  text(size, 600, name, beside, line - unit * 9.6);
+  text(6.4, 400, formatWeight(set.weight, set.unit), beside, line - unit * 0.9);
+  text(6.4, 400, clock(elapsed), right, line - unit * 0.9, 'right');
+
+  // One segment per rep. The current one fills up as the rep is done.
   const total = set.reps.length;
   if (total) {
-    const gap = Math.min(unit * 1.2, (right - textLeft) / total / 4), high = unit * 3.2, y = bottom - high;
-    const each = (right - textLeft - gap * (total - 1)) / total;
+    ctx.shadowColor = 'transparent';
+    const gap = Math.min(unit * 0.9, (right - left) / total / 5), high = unit * 1.1, y = bottom - high;
+    const each = (right - left - gap * (total - 1)) / total;
     for (let i = 0; i < total; i++) {
-      const x = textLeft + i * (each + gap);
-      ctx.fillStyle = 'rgba(255,255,255,.32)';
+      const x = left + i * (each + gap), filled = i < count ? 1 : i === count ? progress : 0;
+      ctx.fillStyle = 'rgba(255,255,255,.34)';
       ctx.fillRect(x, y, each, high);
-      const filled = i < count ? 1 : i === count ? progress : 0;
-      if (filled) {
-        ctx.fillStyle = YELLOW;
-        ctx.fillRect(x, y, each * filled, high);
-      }
+      ctx.fillStyle = '#fff';
+      if (filled) ctx.fillRect(x, y, each * filled, high);
     }
   }
   ctx.restore();

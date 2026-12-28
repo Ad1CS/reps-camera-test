@@ -1,21 +1,21 @@
 // One saved set: play it with the graphics on top, correct it, and turn it into a video to share.
-import { EXERCISES } from './form.js';
-import { recount } from './detect.js';
+import { $, make as element } from './dom.js';
+import { exercise as find, withMovement } from './library.js';
+import { MOVEMENTS } from './movements.js';
+import { recount } from './follow.js';
+import { pickExercise } from './browse.js';
 import { drawOverlay, title } from './overlay.js';
 import { addRep, defaultTrim, moveTrim, removeRep } from './edit.js';
 import { canExport, fileName, makeVideo } from './export.js';
 import { count, parseWeight } from './settings.js';
 import { choices, confirm } from './dialog.js';
-import { fillExercises } from './sets.js';
 import * as store from './store.js';
 
-const $ = id => document.getElementById(id);
 const video = $('playback'), canvas = $('overlay'), ctx = canvas.getContext('2d');
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>';
 
 let set = null, source = null, url = null, selected = -1, job = null, finished = null, loop = 0, visit = 0;
 
-fillExercises($('setExercise'), 'Not sure');
 $('play').innerHTML = PLAY;
 
 // ---------- Showing ----------
@@ -71,21 +71,35 @@ function showTimeline() {
 function showForm() {
   const judged = set.reps.filter(rep => rep.good !== undefined && !rep.manual);
   const box = $('formResult');
-  box.replaceChildren();
+  box.hidden = !judged.length;
   if (!judged.length) return;
   const good = judged.filter(rep => rep.good).length;
   const cues = {};
   for (const { cue } of judged) if (cue) cues[cue] = (cues[cue] ?? 0) + 1;
   const [worst] = Object.entries(cues).sort((a, b) => b[1] - a[1]);
-  const heading = document.createElement('strong'), text = document.createElement('p');
-  heading.textContent = good === judged.length ? 'Good form on every rep' : `Good form on ${good} of ${judged.length} reps`;
-  text.textContent = worst ? `Work on this next: ${worst[0][0].toLowerCase()}${worst[0].slice(1)}.` : '';
-  box.append(heading, text);
+  box.replaceChildren(element('b', { textContent: good === judged.length ? 'Good form on every rep' : `Good form on ${good} of ${judged.length} reps` }),
+    ...(worst ? [element('p', { textContent: `Next time: ${worst[0][0].toLowerCase()}${worst[0].slice(1)}.` })] : []));
+}
+
+/** Until the exercise is confirmed, offers the likely ones: a curl could be any of twenty exercises. */
+async function showAsk() {
+  const mine = visit, item = find(set.exercise);
+  $('ask').hidden = !!set.chosen;
+  if (set.chosen) return;
+  const used = (await store.all()).map(other => find(other.exercise)).filter(Boolean);
+  if (mine !== visit || !set) return;
+  const movements = item ? [item.movement] : set.maybe ?? [];
+  const options = movements.flatMap(movement => [...used.filter(other => other.movement === movement), ...withMovement(movement).slice(0, item ? 8 : 2)]);
+  const unique = [...new Map(options.map(option => [option.id, option])).values()].filter(option => option !== item).slice(0, 7);
+  $('ask').querySelector('p').textContent = item ? 'I think this is right. If not, choose:' : unique.length ? 'Which exercise was this?' : 'I couldn’t tell which exercise this was.';
+  const button = (text, act) => { const node = element('button', { textContent: text }); node.addEventListener('click', act); return node; };
+  $('ask').querySelector('div').replaceChildren(...(item ? [button(`Yes, ${item.name.toLowerCase()}`, () => { change({ chosen: true }); showAsk(); })] : []),
+    ...unique.map(option => button(option.name, () => setExercise(option.id))), button('Another exercise', choose));
 }
 
 function show() {
-  $('setName').textContent = set.exercise ? title(set) : 'Pick the exercise';
-  $('setExercise').value = set.exercise ?? '';
+  $('set').querySelector('.nav > b').textContent = find(set.exercise)?.name ?? 'Set';
+  $('setExercise').querySelector('b').textContent = find(set.exercise)?.name ?? 'Choose';
   $('repCount').textContent = count(set.reps.length, 'rep');
   $('removeRep').disabled = !set.reps.length;
   $('removeRep').textContent = selected >= 0 ? `Remove rep ${selected + 1}` : 'Remove';
@@ -165,7 +179,7 @@ $('marks').addEventListener('click', event => {
 });
 $('addRep').addEventListener('click', () => {
   const reps = addRep(set.reps, video.currentTime);
-  if (reps === set.reps) return notice('There is already a rep here. Move along the video first.');
+  if (reps === set.reps) return notice('There’s already a rep here. Move along the video first.');
   notice('');
   selected = -1;
   change({ reps });
@@ -177,19 +191,34 @@ $('removeRep').addEventListener('click', () => {
   notice('');
   change({ reps: removeRep(set.reps, index) });
 });
-$('setExercise').addEventListener('change', () => {
-  const exercise = $('setExercise').value || null;
+async function choose() {
+  const id = await pickExercise();
+  if (id) setExercise(id);
+}
+$('setExercise').addEventListener('click', choose);
+
+/** Sets the exercise and, if it moves differently, counts the reps again. */
+function setExercise(id) {
+  const item = find(id), before = find(set.exercise);
   selected = -1;
-  if (!exercise) return change({ exercise });
-  const reps = recount(source.frames, exercise).reps.map(rep => ({ start: rep.start / 1000, hard: rep.hard / 1000, end: Math.min(rep.end / 1000, set.duration), good: rep.good, cue: rep.cue }));
-  // If this exercise's counter found nothing, the reps already there are the better guess.
-  if (!reps.length && set.reps.length) {
-    notice('I couldn’t recount for this exercise, so I kept your reps.');
-    return change({ exercise, chosen: true, reps: set.reps.map(({ start, hard, end }) => ({ start, hard, end, manual: true })) });
+  const sameCount = before && before.movement === item.movement && before.sided === item.sided;
+  // Sets from before the library existed don't have the measurements needed to count again.
+  const canRecount = Array.isArray(source.frames?.[0]);
+  if (sameCount || !canRecount) {
+    change({ exercise: id, movement: item.movement, chosen: true });
+    return void showAsk();
   }
-  notice(`Counted again as ${EXERCISES[exercise].name.toLowerCase()}: ${count(reps.length, 'rep')}.`);
-  change({ exercise, chosen: true, reps, trim: defaultTrim(reps, set.duration) });
-});
+  const reps = recount(source.frames, item.movement, item).reps.map(rep => ({ start: rep.start / 1000, hard: rep.hard / 1000, end: Math.min(rep.end / 1000, set.duration), good: rep.good, cue: rep.cue }));
+  // If nothing fits this exercise, the reps already there are the better guess.
+  if (!reps.length && set.reps.length) {
+    notice('No reps found for this exercise, so your count was kept.');
+    change({ exercise: id, movement: item.movement, chosen: true, reps: set.reps.map(({ start, hard, end }) => ({ start, hard, end, manual: true })) });
+  } else {
+    notice(`Counted again: ${count(reps.length, 'rep')}.`);
+    change({ exercise: id, movement: item.movement, chosen: true, reps, trim: defaultTrim(reps, set.duration) });
+  }
+  showAsk();
+}
 $('setWeight').addEventListener('change', () => {
   const weight = parseWeight($('setWeight').value);
   if (weight === null) {
@@ -200,7 +229,7 @@ $('setWeight').addEventListener('change', () => {
   change({ weight });
 });
 $('deleteSet').addEventListener('click', async () => {
-  if (!await confirm('Delete this set?', 'The set and its video are removed for good. A video you saved to Photos is kept.', 'Delete')) return;
+  if (!await confirm('Delete this set?', 'The set and its video are removed for good.', 'Delete')) return;
   const { id } = set;
   location.hash = '';
   await store.remove(id);
@@ -226,7 +255,7 @@ $('make').addEventListener('click', async () => {
   notice('');
   video.pause();
   $('makingBar').value = 0;
-  $('makingText').textContent = 'Making your video. Keep this page open.';
+  $('makingText').textContent = 'Making your video. Keep Reps open.';
   let lock = null;
   try { lock = await navigator.wakeLock?.request('screen'); } catch { /* not essential */ }
   const mine = job = makeVideo(source.blob, structuredClone({ ...set, thumb: null }), done => { if (mine === job) $('makingBar').value = done; });
@@ -283,11 +312,12 @@ export async function open(id) {
   finished = null;
   $('track').dataset.onMark = '';
   $('setWeight').value = set.weight || '';
-  choices($('setUnit'), { kg: 'kg', lb: 'lb' }, set.unit, unit => change({ unit }));
-  notice(set.exercise ? (set.reps.length ? '' : 'No reps counted. Play the video and tap Add here after each one.')
-    : 'I wasn’t sure which exercise this is. Pick it below and I’ll count again.');
+  choices($('setUnit'), [['kg', 'kg'], ['lb', 'lb']], set.unit, unit => change({ unit }));
+  const faint = MOVEMENTS[set.movement]?.faint;
+  notice(!set.reps.length && set.chosen ? 'No reps counted. Play the video and tap Add here after each one.' : faint ? 'This is a small movement, so check the count.' : '');
   showMaking(false);
   show();
+  showAsk();
   cancelAnimationFrame(loop);
   follow();
   return true;

@@ -1,10 +1,11 @@
 // The speed test: how fast and how reliably this phone can track a body, plus a test recording.
 import * as camera from './camera.js';
-import { JOINTS as P, jointAngle } from './form.js';
+import { $ } from './dom.js';
+import { JOINTS, jointAngle } from './body.js';
 
-const $ = id => document.getElementById(id);
 const { canvas, ctx, settings } = camera;
-const KEY_POINTS = Object.values(P);
+const P = JOINTS;
+const KEY_POINTS = Object.entries(P).filter(([name]) => !/ear|heel|toe/.test(name)).map(([, index]) => index);
 const ANGLES = [
   [P.shoulderL, P.elbowL, P.wristL], [P.shoulderR, P.elbowR, P.wristR],
   [P.hipL, P.kneeL, P.ankleL], [P.hipR, P.kneeR, P.ankleR],
@@ -31,7 +32,7 @@ function onFrame({ points, world, now, cost }) {
   }
   if (recorder) drawClipLabel();
 
-  $('score').textContent = stats.fps ? `${Math.round(stats.fps)} checks a second` : '';
+  $('score').textContent = stats.fps ? `${Math.round(stats.fps)} per second` : '';
   let text = 'I can see your whole body';
   if (!points || seen.length < 4) text = 'Step into the picture';
   else if (![P.ankleL, P.ankleR].some(i => seen.includes(i))) text = 'Step back, I can’t see your feet';
@@ -58,16 +59,17 @@ function drawClipLabel() {
   const { width, height } = canvas;
   const unit = Math.min(width, height) / 100;
   const seconds = Math.floor((performance.now() - clipStart) / 1000);
-  const w = unit * 44, h = unit * 19, left = unit * 5, top = height - h - unit * 12;
-  ctx.fillStyle = '#f7c600';
-  ctx.fillRect(left, top, w, h);
-  ctx.fillStyle = '#17191c';
+  const left = unit * 6, bottom = height - unit * 14;
+  ctx.fillStyle = '#fff';
+  ctx.shadowColor = 'rgba(0,0,0,.6)';
+  ctx.shadowBlur = unit * 2;
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.font = `700 ${unit * 5}px Archivo, system-ui, sans-serif`;
-  ctx.fillText('Test clip', left + unit * 4, top + unit * 5.5);
-  ctx.font = `850 ${unit * 9}px Archivo, system-ui, sans-serif`;
-  ctx.fillText(`0:${String(seconds).padStart(2, '0')}`, left + unit * 4, top + unit * 13);
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `600 ${unit * 5}px -apple-system, system-ui, sans-serif`;
+  ctx.fillText('Test clip', left, bottom - unit * 13);
+  ctx.font = `700 ${unit * 14}px -apple-system, system-ui, sans-serif`;
+  ctx.fillText(`0:${String(seconds).padStart(2, '0')}`, left, bottom);
+  ctx.shadowColor = 'transparent';
 }
 
 // ---------- Results ----------
@@ -171,16 +173,17 @@ async function shareClip() {
 }
 
 function setControls(enabled) {
-  for (const id of ['flipSpeed', 'model', 'processor', 'results', 'record']) $(id).disabled = !enabled;
+  for (const id of ['flip', 'model', 'processor', 'results', 'record']) $(id).disabled = !enabled;
 }
 
 export function open(onError) {
   $('liveName').textContent = 'Speed test';
   $('score').textContent = '';
+  $('score').className = '';
   $('message').textContent = '';
   $('message').className = '';
   $('checks').replaceChildren();
-  $('depth').hidden = $('count').hidden = true;
+  $('count').hidden = $('countdown').hidden = true;
   camera.start({
     paintPicture: true, onFrame, onError, onHide: stopClip, onBusy: busy => setControls(!busy),
     onRestart: () => {
@@ -196,7 +199,6 @@ export function close() {
   for (const id of ['resultSheet', 'clipSheet']) if ($(id).open) $(id).close();
 }
 
-$('flipSpeed').addEventListener('click', camera.flip);
 $('model').addEventListener('click', camera.switchModel);
 $('processor').addEventListener('click', camera.switchProcessor);
 $('record').addEventListener('click', () => recorder ? stopClip() : startClip());
