@@ -118,6 +118,12 @@ route();
 // ---------- Offline use ----------
 
 if ('serviceWorker' in navigator) {
+  // A new version takes over in the background. Show it right away, unless something is being filmed or edited.
+  let updating = !navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!updating && (TABS.includes(screen) || screen === null)) location.reload();
+    updating = true;
+  });
   navigator.serviceWorker.register('sw.js').catch(error => console.warn('Offline use unavailable', error));
   // Once everything is quiet, fetch the drawings too, so all exercises can be looked up without internet.
   navigator.serviceWorker.ready.then(async () => {
