@@ -33,18 +33,38 @@ function showLoading(text, progress) {
   else $('loadingBar').value = Math.min(progress, 1);
 }
 
+/** How long a download may go without receiving anything before it's started again. */
+export const network = { stallMs: 12_000, attempts: 3 };
+
+/** Downloads a file, starting again if the connection stalls or drops. `onBytes` gets negative numbers for a restart. */
 async function download(url, onBytes) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Couldn’t load ${url} (${response.status}). Check your connection.`);
-  const reader = response.body.getReader();
-  const chunks = [];
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    onBytes(value.length);
+  for (let attempt = 1; ; attempt++) {
+    const abort = new AbortController();
+    let timer = 0, received = 0;
+    const alive = () => { clearTimeout(timer); timer = setTimeout(() => abort.abort(), network.stallMs); };
+    try {
+      alive();
+      const response = await fetch(url, { signal: abort.signal });
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      const reader = response.body.getReader();
+      const chunks = [];
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        alive();
+        chunks.push(value);
+        received += value.length;
+        onBytes(value.length);
+      }
+      return new Uint8Array(await new Blob(chunks).arrayBuffer());
+    } catch (error) {
+      console.warn(`Download of ${url} failed, attempt ${attempt}`, error);
+      onBytes(-received);
+      if (attempt === network.attempts) throw new Error('Body tracking couldn’t be loaded. Check your internet connection, then try again. After the first time it works offline.');
+    } finally {
+      clearTimeout(timer);
+    }
   }
-  return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
 async function loadTracker() {

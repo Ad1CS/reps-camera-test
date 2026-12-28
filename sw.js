@@ -1,6 +1,6 @@
 // Keeps the app working without internet. Change VERSION with every release: phones then fetch the whole new
 // version in the background and switch to it the next time the app is opened, never mixing old and new files.
-const VERSION = '3';
+const VERSION = '4';
 const SHELL = `reps-app-${VERSION}`;
 const LARGE = 'reps-tracking-1'; // change only when the files in vendor/ or models/ change
 const FILES = [
@@ -35,7 +35,8 @@ self.addEventListener('fetch', event => {
     if (saved) return saved;
     const response = await fetch(event.request);
     // The tracking engine and models are big, so they are kept once they've been needed, not before.
-    if (response.ok && response.status === 200 && isLarge(url.pathname)) await cache.put(event.request, response.clone()).catch(() => {});
+    // Storing happens alongside, so the page sees its progress and never waits for it.
+    if (response.status === 200 && isLarge(url.pathname)) event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
     return response;
   })());
 });
