@@ -16,7 +16,7 @@ test('Every exercise is complete', () => {
     for (const muscle of [item.muscle, ...item.others]) assert.ok(MUSCLES[muscle] && (BODY.front[muscle] || BODY.back[muscle]), `${item.id}: ${muscle}`);
     assert.ok(GEAR.includes(item.gear), `${item.id}: ${item.gear}`);
     assert.ok(item.steps.length >= 3 && item.steps.every(step => /^[A-Z].*[.]$/.test(step) && step.length < 95), `${item.id}: steps`);
-    if (item.art) for (const step of [1, 2]) assert.ok(fs.existsSync(new URL(`../img/${item.art}-${step}.svg`, import.meta.url)), `${item.id}: drawing ${step}`);
+    for (const step of [1, 2]) assert.ok(fs.existsSync(new URL(`../img/${item.art}-${step}.svg`, import.meta.url)), `${item.id}: drawing ${step}`);
   }
 });
 test('Every movement is complete, used, and can be recognised', () => {

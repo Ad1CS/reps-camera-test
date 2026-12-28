@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { EXERCISES } from '../library.js';
+import { MOTIONS, fit, frameAt } from '../motions.js';
+import { Skeleton, dot, length, lerp, norm, sub, add } from '../pose.js';
+
+const data = fs.readFileSync(new URL('../figure.bin', import.meta.url)), size = data.readUInt32LE(0);
+const skeleton = new Skeleton(JSON.parse(data.subarray(4, 4 + size).toString()));
+const STEPS = 40, all = EXERCISES.map(({ id, gear }) => ({ id, gear, frames: Array.from({ length: STEPS + 1 }, (_, i) => frameAt(MOTIONS[id], i / STEPS, skeleton, i / STEPS * 0.42)) }));
+/** Runs a check on every exercise and lists all that fail, instead of stopping at the first. */
+const none = check => { const wrong = all.map(item => [item.id, check(item)]).filter(([, problem]) => problem); assert.deepEqual(wrong.map(([id, problem]) => `${id}: ${problem}`), []); };
+const worst = (frames, value) => Math.max(...frames.map(value));
+const angle = (a, b, c) => Math.acos(Math.max(-1, Math.min(1, dot(norm(sub(a, b)), norm(sub(c, b)))))) * 180 / Math.PI;
+/** Distance from a point to a line between two points. */
+const apart = (p, a, b) => { const d = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), d) / dot(d, d))); return length(sub(p, add(a, d, t))); };
+
+test('Every exercise moves', () => {
+  assert.deepEqual(EXERCISES.filter(({ id }) => !MOTIONS[id]).map(({ id }) => id), []);
+  none(({ frames }) => { const far = Math.max(...Object.keys(frames[0].points).filter(name => frames[0].points[name].length === 3).map(name => length(sub(frames[0].points[name], frames.at(-1).points[name])))); return far < 0.06 && `only ${far.toFixed(3)} m`; });
+});
+test('All numbers are real numbers', () => none(({ frames }) => frames.some(({ matrices, things }) => !matrices.every(Number.isFinite) || things.some(({ model }) => !model.every(Number.isFinite))) && 'not a number'));
+test('Hands and feet reach where they should be', () => none(({ frames }) => { const miss = worst(frames, frame => frame.short); return miss > 0.02 && `${miss.toFixed(3)} m short`; }));
+test('Nothing jumps from one moment to the next', () => none(({ frames }) => {
+  for (let i = 1; i < frames.length; i++) for (const name of ['elbowL', 'elbowR', 'kneeL', 'kneeR', 'gripL', 'gripR', 'ankleL', 'ankleR', 'head', 'hips', 'toeL', 'toeR']) {
+    const far = length(sub(frames[i].points[name], frames[i - 1].points[name]));
+    if (far > 0.075) return `${name} jumps ${far.toFixed(2)} m at ${(i / STEPS).toFixed(2)}`;
+  }
+  // Bones may turn quickly, but not flip over.
+  for (let i = 1; i < frames.length; i++) for (let b = 0; b < skeleton.bones.length; b++) {
+    const row = k => [0, 1, 2].map(r => frames[k].matrices[b * 12 + r * 4 + 0]);
+    const other = k => [0, 1, 2].map(r => frames[k].matrices[b * 12 + r * 4 + 1]);
+    if (dot(row(i), row(i - 1)) < 0.8 || dot(other(i), other(i - 1)) < 0.8) return `${skeleton.bones[b]} flips at ${(i / STEPS).toFixed(2)}`;
+  }
+}));
+test('Joints bend as far as people can', () => none(({ frames }) => {
+  for (const { points: p } of frames) for (const s of ['L', 'R']) {
+    const elbow = angle(p['shoulder' + s], p['elbow' + s], p['wrist' + s]), knee = angle(p['hip' + s], p['knee' + s], p['ankle' + s]);
+    if (elbow < 28) return `elbow ${elbow.toFixed(0)}°`;
+    if (knee < 38) return `knee ${knee.toFixed(0)}°`;
+  }
+}));
+test('Feet stay above the floor', () => none(({ frames }) => { const low = Math.min(...frames.flatMap(({ points: p }) => ['toeL', 'toeR', 'heelL', 'heelR'].map(name => p[name][1]))); return low < -0.035 && `${low.toFixed(3)} m`; }));
+test('Both hands stay on the bar', () => none(({ gear, frames, id }) => {
+  if (!['Barbell', 'Smith machine'].includes(gear)) return false;
+  const wide = frames.map(({ points: p }) => length(sub(p.gripL, p.gripR))), change = Math.max(...wide) - Math.min(...wide);
+  const tilt = worst(frames, ({ points: p }) => Math.abs(p.gripL[1] - p.gripR[1]));
+  return (change > 0.03 && `grip changes by ${change.toFixed(3)} m`) || (tilt > 0.03 && 'the bar is not level');
+}));
+test('Bars and weights don’t pass through the head or the body', () => none(({ gear, frames, id }) => {
+  // Exercises where one bar connects both hands.
+  if (!['Barbell', 'Smith machine'].includes(gear) && !['lat-pulldown', 'underhand-pulldown', 'straight-arm-pulldown', 'triceps-pushdown', 'reverse-pushdown', 'cable-curl', 'cable-upright-row', 'cable-front-raise', 'cable-shrug', 'lying-cable-extension', 'cable-preacher-curl', 'machine-preacher-curl', 'machine-curl'].includes(id)) return false;
+  for (const [i, { points: p, pose }] of frames.entries()) {
+    if (pose.hands.L.empty || pose.hands.R.empty || pose.hands.L.open) continue;
+    const middle = lerp(p.head, p.top, 0.55), far = apart(middle, p.gripL, p.gripR);
+    if (far < 0.115) return `${far.toFixed(3)} m from the middle of the head at ${(i / STEPS).toFixed(2)}`;
+    const spine = apart(lerp(p.gripL, p.gripR, 0.5), p.hips, p.neck);
+    if (spine < 0.1) return `${spine.toFixed(3)} m from the spine at ${(i / STEPS).toFixed(2)}`;
+  }
+}));
+test('The camera shows the whole movement', () => {
+  for (const { id } of EXERCISES) {
+    const camera = fit(MOTIONS[id], skeleton, 1);
+    assert.ok(camera.zoom > 0.6 && camera.zoom < 3 && camera.at.every(Number.isFinite), `${id}: ${JSON.stringify(camera)}`);
+  }
+});

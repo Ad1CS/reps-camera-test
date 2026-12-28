@@ -143,9 +143,16 @@ input[role=switch]:checked::after { transform: translateX(20px); }
 .nothing { padding: 40px var(--side); text-align: center; color: var(--soft); }
 
 #exercise section { padding: 26px var(--side) 0; }
-#exArt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 18px var(--side) 0; }
-#exArt img { width: 100%; height: min(46vw, 250px); object-fit: contain; object-position: bottom; }
-#exArt.map { grid-template-columns: auto auto; justify-content: center; }
+#exMove { position: relative; margin-top: 10px; height: min(96vw, 430px, 56dvh); }
+#exMove canvas { display: block; width: 100%; height: 100%; opacity: 0; touch-action: pan-y; cursor: grab; transition: opacity .25s; -webkit-user-select: none; user-select: none; outline-offset: -3px; }
+#exMove canvas:active { cursor: grabbing; }
+#exMove.ready canvas { opacity: 1; }
+#exMove button { position: absolute; right: calc(var(--side) - 4px); bottom: 4px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--fill); opacity: 0; }
+#exMove.ready button { opacity: 1; }
+#exMove button svg { width: 22px; height: 22px; stroke-width: 2.6; }
+#exHint { text-align: center; margin-top: 0; padding: 0 60px; }
+#exArt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 0 6px; }
+#exArt img { width: 100%; height: min(38vw, 200px); object-fit: contain; object-position: bottom; }
 .steps { counter-reset: n; margin-top: 8px; }
 .steps li { counter-increment: n; position: relative; padding: 7px 0 7px 30px; }
 .steps li::before { content: counter(n); position: absolute; left: 0; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; }
@@ -286,7 +293,7 @@ pre { margin: 0 0 14px; padding: 12px; border-radius: 10px; background: var(--fi
   .page > .group, .page > .pickrow { width: calc(100% - 2 * var(--side)); }
   .actions { padding-left: max(var(--side), calc(50vw - 344px)); padding-right: max(var(--side), calc(50vw - 344px)); }
   #tabs { grid-template-columns: 200px 84px 200px; justify-content: center; }
-  #exArt img { height: 280px; }
+  #exMove { height: min(520px, 60dvh); }
   .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; max-width: 1160px; margin: 0 auto; }
   .split > div:last-child { padding-top: 14px; }
   #player { height: 76dvh; border-radius: 12px; }

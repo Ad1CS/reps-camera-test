@@ -5,3 +5,7 @@ International: https://creativecommons.org/licenses/by-sa/4.0/
 They were adapted for this app: the background was removed, the two pictures of each exercise were
 given the same size and put in order, and eight were traced from the original images.
 The adapted drawings are available under the same licence.
+
+Not by Everkinetic: assisted-pull-up, machine-row, overhead-press, cable-lateral-raise, reverse-pec-deck,
+face-pull, goblet-squat, bodyweight-squat, hip-thrust, kettlebell-swing and hanging-leg-raise. They were made
+for this app with tools/draw-exercises.mjs from the MakeHuman body (CC0), and may be used under the same licence.

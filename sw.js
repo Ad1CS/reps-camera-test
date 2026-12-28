@@ -1,14 +1,15 @@
 // Keeps the app working without internet. Change VERSION with every release: phones then fetch the whole new
 // version in the background and switch to it the next time the app is opened, never mixing old and new files.
-const VERSION = '7';
+const VERSION = '8';
 const SHELL = `reps-app-${VERSION}`;
 const LARGE = 'reps-tracking-1'; // change only when the files in vendor/ or models/ change
 const FILES = [
-  './', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.png', 'icon-512.png',
+  './', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.png', 'icon-512.png', 'figure.bin', 'muscles.png',
   'app.js', 'art.js', 'body-map.js', 'body.js', 'browse.js', 'camera.js', 'coach.js', 'counter.js', 'dialog.js',
-  'dom.js', 'edit.js', 'exercise.js', 'export.js', 'follow.js', 'library.js', 'log.js', 'movements.js',
-  'overlay.js', 'placement.js', 'prefs.js', 'record.js', 'review.js', 'settings.js', 'setup.js', 'speed.js',
-  'store.js', 'templates.js', 'voice.js',
+  'dom.js', 'edit.js', 'exercise.js', 'export.js', 'figure-camera.js', 'figure.js', 'follow.js', 'gear.js',
+  'library.js', 'log.js', 'motions.js', 'movements.js', 'overlay.js', 'placement.js', 'player.js', 'pose.js',
+  'prefs.js', 'record.js', 'review.js', 'settings.js', 'setup.js', 'speed.js', 'store.js', 'templates.js',
+  'voice.js',
   'vendor/mediabunny.min.mjs', 'vendor/vision_bundle.mjs', 'vendor/vision_wasm_internal.js',
 ];
 const isLarge = path => path.endsWith('.wasm') || path.endsWith('.task');

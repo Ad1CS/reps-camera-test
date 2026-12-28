@@ -5,7 +5,7 @@ Everything happens on the phone. Videos are never uploaded, and the page blocks 
 
 - **Log:** every workout with its videos, and the muscles trained this week.
 - **Record:** choose from 166 exercises or let the app recognise the movement. It counts out loud, then lets you correct the result and export an MP4 with the count burned in.
-- **Exercises:** how each one is done, common mistakes, muscles, and practice with live corrections.
+- **Exercises:** a moving figure that shows each one from any side with the working muscles in red, steps, common mistakes, and practice with live corrections.
 - Works offline, in light and dark, and can be added to the Home Screen.
 
 It gives general guidance and doesn't replace a coach or medical advice.
@@ -19,18 +19,21 @@ It gives general guidance and doesn't replace a coach or medical advice.
 | `body.js`, `counter.js`, `follow.js` | Measuring a body, counting reps, judging them and recognising the movement |
 | `templates.js` | What each movement looks like. Made by `node tests/make-templates.mjs` |
 | `overlay.js`, `export.js` | The video graphics, and rendering them into the video |
+| `motions.js`, `gear.js` | How the figure moves in every exercise, and the equipment |
+| `pose.js`, `figure.js`, `player.js` | The figure's skeleton, drawing it in ink with WebGL, and playing it. Body: `figure.bin` and `muscles.png`, made by `tools/build-figure.mjs` |
 | `log.js`, `browse.js`, `exercise.js`, `setup.js`, `record.js`, `review.js`, `coach.js`, `prefs.js`, `speed.js` | The screens |
 | `camera.js`, `store.js`, `settings.js`, `voice.js` | Camera and tracking, saved sets, preferences, sound |
 | `sw.js` | Offline use. **Raise `VERSION` with every release** |
 
-A new exercise needs no other change if its movement exists. A new movement needs an entry in `movements.js`, a pose in
+A new exercise also needs a motion in `motions.js`, and drawings from `tools/draw-exercises.mjs`. The rest works if its movement exists. A new movement needs an entry in `movements.js`, a pose in
 `tests/mannequin.mjs` and a recording in `tests/fixtures/`.
 
 Tests: `node --test tests/*.test.mjs`. They use a posable 3D person and recordings of the real tracking library watching it.
 
 ## Licences
 
-- Exercise drawings: [Everkinetic](https://github.com/everkinetic/data), adapted, CC BY-SA 4.0 (`img/LICENSE.txt`)
+- Exercise drawings: [Everkinetic](https://github.com/everkinetic/data), adapted, CC BY-SA 4.0; 11 made for this app (`img/LICENSE.txt`)
+- Body of the moving figure: [MakeHuman](https://github.com/makehumancommunity/makehuman), CC0
 - Muscle map: [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter), MIT
 - Tracking: [MediaPipe](https://github.com/google-ai-edge/mediapipe), Apache 2.0
 - Video: [Mediabunny](https://mediabunny.dev), MPL 2.0, unmodified

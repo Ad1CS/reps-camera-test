@@ -9,7 +9,7 @@ import * as speed from './speed.js';
 import * as review from './review.js';
 import { openLog } from './log.js';
 import { openBrowse } from './browse.js';
-import { openExercise } from './exercise.js';
+import { openExercise, playExercise, stopExercise } from './exercise.js';
 import { openSetup } from './setup.js';
 import { openSettings } from './prefs.js';
 
@@ -65,6 +65,7 @@ async function route() {
   coach.close();
   speed.close();
   review.close();
+  stopExercise();
   const [, id] = hash.match(/^(?:set|exercise|practise)-(.+)$/) ?? [];
   document.title = NAMES[hash] ? `${NAMES[hash]}, Reps` : 'Reps';
   try {
@@ -86,7 +87,7 @@ async function route() {
       if (mine === turn && found) show('set');
     } else if (hash.startsWith('exercise-')) {
       found = await openExercise(id);
-      if (mine === turn && found) show('exercise');
+      if (mine === turn && found) { show('exercise'); playExercise(); }
     } else if (hash === 'exercises') {
       openBrowse();
       show('exercises', { keep: true });

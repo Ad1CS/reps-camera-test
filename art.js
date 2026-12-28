@@ -20,18 +20,15 @@ export function drawing(exercise, step) {
   return image;
 }
 
-/** A small picture for lists. Exercises without a drawing show the muscle they train. */
+/** A small picture for lists, or a plain body for no exercise at all. */
 export function thumb(exercise) {
   const box = document.createElement('span');
   box.className = 'thumb';
-  if (exercise?.art) {
+  if (exercise) {
     const image = drawing(exercise, 2);
     image.loading = 'lazy';
     image.alt = '';
     box.append(image);
-  } else if (exercise) {
-    const muscles = [exercise.muscle, ...exercise.others];
-    box.innerHTML = bodySvg(BODY.front[exercise.muscle] ? 'front' : 'back', [exercise.muscle], muscles);
   } else {
     box.innerHTML = bodySvg('front', []);
   }
