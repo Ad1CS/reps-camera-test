@@ -4,72 +4,124 @@
 <meta charset="utf-8">
 <!-- Blocks every connection except to this page's own files. The tracking library would otherwise
      send usage statistics to Google. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' blob:; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; connect-src 'self' blob:; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Learn six gym exercises, then let your iPhone camera check your form.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#f7c600">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Reps test">
-<title>Reps camera test</title>
+<meta name="apple-mobile-web-app-title" content="Reps">
+<title>Reps form check</title>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
-<main id="start" class="screen">
-  <h1>REPS</h1>
-  <p class="lead">Body tracking test</p>
-  <ol>
-    <li>Tap Start and allow the camera.</li>
-    <li>Prop your iPhone upright, 2 to 3 metres away, so your whole body is in the picture.</li>
-    <li>Do 5 to 10 slow squats, then a few curls. Try it from the front and at an angle.</li>
-    <li>Tap Results and send them to Claude.</li>
-  </ol>
-  <p class="note">The video is analysed on this iPhone and never uploaded.</p>
-  <button id="startButton" class="primary">Start</button>
-  <p id="startError" class="error" role="alert" hidden></p>
+<main id="home" class="page">
+  <header class="hero">
+    <div class="intro">
+      <h1>Check your lifting form</h1>
+      <p>Learn the movement, then let your iPhone watch you and tell you what to fix.</p>
+    </div>
+    <svg id="heroFigure" role="img" aria-label="A person doing a barbell squat"></svg>
+  </header>
+  <div class="body">
+    <h2>Pick an exercise</h2>
+    <ul id="list"></ul>
+    <p class="small">Your video is checked on this phone and never uploaded.</p>
+    <a class="button quiet" href="#speed">Test this phone’s speed</a>
+  </div>
 </main>
 
-<section id="live" class="screen" hidden>
+<main id="guide" class="page" hidden>
+  <div id="demo">
+    <a class="round" href="#" aria-label="All exercises"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></a>
+    <svg id="demoFigure" role="img"></svg>
+    <button id="pause" class="round" aria-label="Pause the demo"></button>
+  </div>
+  <div class="body">
+    <h1 id="guideName"></h1>
+    <p id="guideWorks"></p>
+    <div id="ways" role="group" aria-label="Show"></div>
+    <div id="wayText" aria-live="polite"></div>
+    <section>
+      <h2>Where to put the phone</h2>
+      <div class="phone"><svg id="phoneMap" viewBox="-60 -60 120 120" role="img"></svg><p id="phoneText"></p></div>
+    </section>
+    <p id="guideNote" class="small"></p>
+    <p class="small">Stop if anything hurts.</p>
+  </div>
+  <div class="bar"><a id="startCheck" class="button"></a></div>
+</main>
+
+<main id="live" class="page" hidden>
+  <div id="top">
+    <button id="leave" class="round" aria-label="Close camera"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    <h1 id="liveName"></h1>
+    <p id="score"></p>
+  </div>
   <div id="stage">
     <video id="video" playsinline muted autoplay></video>
     <canvas id="canvas"></canvas>
-    <div id="hud">
-      <div><b id="fps">–</b><span>checks per second</span></div>
-      <p id="status">Looking for you…</p>
-    </div>
+    <div id="depth" hidden><i></i></div>
+    <p id="message" role="status"></p>
     <div id="loading">
       <p id="loadingText">Loading…</p>
       <progress id="loadingBar" max="1" value="0"></progress>
     </div>
   </div>
-  <div id="controls">
-    <button id="flip">Flip</button>
-    <button id="model">Fast</button>
-    <button id="record" aria-label="Record a test clip"><i></i></button>
-    <button id="processor">GPU</button>
-    <button id="results">Results</button>
+  <ul id="checks"></ul>
+  <div id="coachControls" class="controls">
+    <button id="flip" class="button quiet">Flip camera</button>
+    <button id="voice" class="button quiet" aria-pressed="true"></button>
+    <button id="finish" class="button">Finish</button>
   </div>
-</section>
+  <div id="speedControls" class="controls">
+    <button id="flipSpeed" class="button quiet">Flip</button>
+    <button id="model" class="button quiet">Fast</button>
+    <button id="processor" class="button quiet">GPU</button>
+    <button id="record" class="button quiet">Record</button>
+    <button id="results" class="button">Results</button>
+  </div>
+</main>
+
+<main id="problem" class="page" hidden>
+  <div class="body">
+    <h1>The camera didn’t start</h1>
+    <p id="problemText" role="alert"></p>
+    <button id="retry" class="button">Try again</button>
+    <a class="button quiet" href="#">All exercises</a>
+  </div>
+</main>
+
+<dialog id="summary">
+  <h2 id="summaryTitle"></h2>
+  <p id="summaryText"></p>
+  <ul id="summaryChecks"></ul>
+  <button id="again" class="button">Do another set</button>
+  <button id="copySummary" class="button quiet">Copy details</button>
+  <button id="done" class="button quiet">Done</button>
+</dialog>
 
 <dialog id="resultSheet">
   <h2 id="verdict"></h2>
   <p id="verdictDetail"></p>
   <pre id="report"></pre>
-  <button id="copy" class="primary">Copy results</button>
-  <button class="close">Close</button>
+  <button id="copy" class="button">Copy results</button>
+  <button class="button quiet close">Close</button>
 </dialog>
 
 <dialog id="clipSheet">
   <h2>Test clip</h2>
-  <p>The lines and the label are part of the video file itself.</p>
+  <p>The lines and the label are part of the video file.</p>
   <video id="clip" controls playsinline loop></video>
-  <button id="share" class="primary">Save or share</button>
-  <button class="close">Close</button>
+  <button id="share" class="button">Save or share</button>
+  <button class="button quiet close">Close</button>
 </dialog>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>
