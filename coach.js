@@ -1,6 +1,9 @@
 // The form check: watches one exercise through the camera, says what to fix and sums up the set.
 import * as camera from './camera.js';
 import { EXERCISES, Coach, JOINTS as J, measure } from './form.js';
+import { settings, save } from './settings.js';
+import { placement } from './placement.js';
+import { say, hush, unlock } from './voice.js';
 
 const $ = id => document.getElementById(id);
 const ICONS = {
@@ -15,24 +18,7 @@ const LEGS = [...UPPER_LEGS, [25, 27], [26, 28]];
 const WRONG_LINES = { chest: TORSO, lean: TORSO, line: [...TORSO, ...LEGS], elbow: [[11, 13], [12, 14]], hinge: LEGS, knees: LEGS };
 const FEEDBACK_MS = 2600;
 
-let id, exercise, coach, lastRep = null, spoken = '', spokenAt = 0, reached = false, details = [];
-let voice = read('voice') !== 'off';
-
-function read(key) { try { return localStorage.getItem(key); } catch { return null; } }
-function write(key, value) { try { localStorage.setItem(key, value); } catch { /* private browsing */ } }
-
-function say(text, { always = false } = {}) {
-  if (!voice || !window.speechSynthesis) return;
-  const now = performance.now();
-  // The same words again within a few seconds are noise.
-  if (!always && text === spoken && now - spokenAt < 4000) return;
-  spoken = text;
-  spokenAt = now;
-  speechSynthesis.cancel();
-  const words = new SpeechSynthesisUtterance(text);
-  words.lang = 'en-US';
-  speechSynthesis.speak(words);
-}
+let id, exercise, coach, lastRep = null, reached = false, details = [];
 
 function message(text, kind = '') {
   const box = $('message');
@@ -65,18 +51,6 @@ function reset() {
   message('');
 }
 
-/** What to say about where the person is standing, or null when all is well. */
-function placement(points, measured) {
-  if (!points) return 'Step into the picture';
-  const seen = i => points[i].visibility >= 0.5;
-  const either = name => seen(J[name + 'L']) || seen(J[name + 'R']);
-  if (!either('shoulder') || !either('hip')) return 'Step into the picture';
-  const missing = exercise.needs.find(name => !either(name));
-  if (missing) return ['ankle', 'knee'].includes(missing) ? 'Step back, I can’t see your feet' : 'Step back, I can’t see your arms';
-  if (exercise.camera.angle === 90 && measured.facing > 0.75) return 'Turn side-on to the phone';
-  return null;
-}
-
 /** A placement problem has to last a moment before it's mentioned, and stays up long enough to read. */
 let shown = null, candidate = null, candidateSince = 0;
 function steady(problem, now) {
@@ -88,7 +62,7 @@ function steady(problem, now) {
 function onFrame({ points, world, now }) {
   const measured = world ? measure(world, points.map(point => point.visibility)) : null;
   const state = coach.update(measured, now);
-  const problem = steady(placement(points, measured), now);
+  const problem = steady(placement(points, measured, exercise), now);
 
   if (points) {
     const side = points[J.kneeL].visibility + points[J.elbowL].visibility >= points[J.kneeR].visibility + points[J.elbowR].visibility ? 'L' : 'R';
@@ -132,7 +106,7 @@ function finish() {
   const { reps, good, checks, worst } = coach.summary();
   if (!reps) return void (location.hash = id);
   camera.stop();
-  $('summaryTitle').textContent = good === reps ? (reps === 1 ? '1 good rep' : `All ${reps} reps were good`) : `${good} of ${reps} reps were good`;
+  $('summaryTitle').textContent = good === reps ? (reps === 1 ? '1 good rep' : reps === 2 ? 'Both reps were good' : `All ${reps} reps were good`) : `${good} of ${reps} reps were good`;
   const mistake = worst && exercise.mistakes.find(item => item.id === worst.id);
   $('summaryText').textContent = worst
     ? `Work on this first: ${lower(worst.cue)}. ${mistake?.fix ?? ''}`
@@ -177,6 +151,7 @@ export function open(newId, onError) {
   exercise = EXERCISES[id];
   $('liveName').textContent = exercise.name;
   $('depth').classList.toggle('rising', id === 'press' || id === 'curl');
+  $('count').hidden = true;
   showVoice();
   reset();
   camera.start({
@@ -186,32 +161,26 @@ export function open(newId, onError) {
 }
 
 function showVoice() {
-  $('voice').textContent = voice ? 'Voice on' : 'Voice off';
-  $('voice').setAttribute('aria-pressed', voice);
-}
-
-/** iOS only lets a page speak later if it first speaks during a tap. */
-export function allowVoice() {
-  if (voice && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
+  $('voice').textContent = settings.voice ? 'Voice on' : 'Voice off';
+  $('voice').setAttribute('aria-pressed', settings.voice);
 }
 
 export function close() {
-  window.speechSynthesis?.cancel();
+  hush();
   if ($('summary').open) $('summary').close();
 }
 
 $('flip').addEventListener('click', camera.flip);
 $('finish').addEventListener('click', finish);
 $('voice').addEventListener('click', () => {
-  voice = !voice;
-  write('voice', voice ? 'on' : 'off');
+  hush();
+  save({ voice: !settings.voice });
   showVoice();
-  if (voice) say('Voice on', { always: true });
-  else window.speechSynthesis?.cancel();
+  say('Voice on', { always: true });
 });
 $('again').addEventListener('click', () => {
   $('summary').close('again');
-  allowVoice();
+  unlock();
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 });
 $('done').addEventListener('click', () => $('summary').close());

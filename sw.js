@@ -1,0 +1,41 @@
+// Keeps the app working without internet. Change VERSION with every release: phones then fetch the whole new
+// version in the background and switch to it the next time the app is opened, never mixing old and new files.
+const VERSION = '3';
+const SHELL = `reps-app-${VERSION}`;
+const LARGE = 'reps-tracking-1'; // change only when the files in vendor/ or models/ change
+const FILES = [
+  './', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.png', 'icon-512.png', 'fonts/archivo.woff2',
+  'app.js', 'camera.js', 'coach.js', 'detect.js', 'dialog.js', 'edit.js', 'export.js', 'figure.js', 'form.js',
+  'overlay.js', 'placement.js', 'record.js', 'review.js', 'sets.js', 'settings.js', 'speed.js', 'store.js', 'voice.js',
+  'vendor/mediabunny.min.mjs', 'vendor/vision_bundle.mjs', 'vendor/vision_wasm_internal.js',
+];
+const isLarge = path => path.endsWith('.wasm') || path.endsWith('.task');
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL);
+    await cache.addAll(FILES.map(file => new Request(file, { cache: 'reload' })));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) if (name.startsWith('reps-') && name !== SHELL && name !== LARGE) await caches.delete(name);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== location.origin) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(isLarge(url.pathname) ? LARGE : SHELL);
+    const saved = await cache.match(event.request, { ignoreSearch: true });
+    if (saved) return saved;
+    const response = await fetch(event.request);
+    // The tracking engine and models are big, so they are kept once they've been needed, not before.
+    if (response.ok && response.status === 200 && isLarge(url.pathname)) await cache.put(event.request, response.clone()).catch(() => {});
+    return response;
+  })());
+});

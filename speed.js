@@ -180,9 +180,9 @@ export function open(onError) {
   $('message').textContent = '';
   $('message').className = '';
   $('checks').replaceChildren();
-  $('depth').hidden = true;
+  $('depth').hidden = $('count').hidden = true;
   camera.start({
-    onFrame, onError, onHide: stopClip, onBusy: busy => setControls(!busy),
+    paintPicture: true, onFrame, onError, onHide: stopClip, onBusy: busy => setControls(!busy),
     onRestart: () => {
       stats = newStats();
       $('model').textContent = settings.model;

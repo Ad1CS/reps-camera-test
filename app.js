@@ -1,13 +1,17 @@
-// Screens and navigation: #, #squat (guide), #squat-check (camera coach), #speed.
+// Screens and navigation:
+// # (sets), #new, #record, #set-<id>, #learn, #squat (guide), #squat-check (camera coach), #settings, #speed.
 import { EXERCISES } from './form.js';
 import { drawFigure, viewBox } from './figure.js';
 import * as camera from './camera.js';
 import * as coach from './coach.js';
 import * as speed from './speed.js';
+import * as record from './record.js';
+import * as review from './review.js';
+import { openNew, openSets, openSettings } from './sets.js';
+import { unlock } from './voice.js';
 
 const $ = id => document.getElementById(id);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>';
 
@@ -49,14 +53,6 @@ function showPause() {
 }
 $('pause').addEventListener('click', () => { animated.paused = !animated.paused; showPause(); });
 $('heroFigure').addEventListener('click', () => { if (animated) animated.paused = !animated.paused; });
-
-// ---------- Home ----------
-
-$('list').innerHTML = Object.entries(EXERCISES).map(([id, exercise]) => `
-  <li><a href="#${id}">
-    <svg class="tile" viewBox="${viewBox(id)}" aria-hidden="true">${drawFigure(id, 1, { angle: false })}</svg>
-    <span><strong>${exercise.name}</strong>${exercise.works}</span>${ARROW}
-  </a></li>`).join('');
 
 // ---------- Guide ----------
 
@@ -111,58 +107,96 @@ function drawPhoneMap(angle) {
 
 // ---------- Navigation ----------
 
-let retry = null;
+const SCREENS = ['sets', 'learn', 'new', 'guide', 'live', 'set', 'settings', 'problem'];
+const TABS = ['sets', 'learn', 'settings'];
+const YELLOW_TOP = ['sets', 'new', 'guide'];
 
 function show(name) {
-  for (const id of ['home', 'guide', 'live', 'problem']) $(id).hidden = id !== name;
-  if (name !== 'live') animatedReset(name);
-  document.querySelector('meta[name=theme-color]').content = name === 'home' || name === 'guide' ? '#f7c600' : '#ffffff';
+  for (const id of SCREENS) $(id).hidden = id !== name;
+  $('tabs').hidden = !TABS.includes(name);
+  for (const tab of $('tabs').children) {
+    if (tab.dataset.tab === name) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  document.querySelector('meta[name=theme-color]').content = YELLOW_TOP.includes(name) ? '#f7c600' : '#ffffff';
   scrollTo(0, 0);
 }
-
-function animatedReset(name) { if (name === 'problem') animated = null; }
 
 function showProblem(text) {
   $('problemText').textContent = text;
   show('problem');
 }
 
-function route() {
-  const hash = location.hash.slice(1);
-  const [id, action] = hash.split('-');
+function showLive(controls, name) {
+  for (const id of ['recordControls', 'coachControls', 'speedControls']) $(id).hidden = id !== controls;
+  document.title = name;
+  show('live');
+}
+
+let turn = 0;
+async function route() {
+  const mine = ++turn;
+  const hash = decodeURIComponent(location.hash.slice(1));
+  // Closing the recorder first lets it keep a recording in progress.
+  record.close();
   camera.stop();
   coach.close();
   speed.close();
+  review.close();
   animated = null;
-  $('coachControls').hidden = action !== 'check';
-  $('speedControls').hidden = hash !== 'speed';
 
-  if (hash === 'speed') {
-    show('live');
-    retry = route;
-    document.title = 'Speed test';
-    speed.open(showProblem);
-  } else if (EXERCISES[id] && action === 'check') {
-    show('live');
-    retry = route;
-    document.title = `${EXERCISES[id].name} check`;
-    coach.open(id, showProblem);
-  } else if (EXERCISES[id]) {
-    show('guide');
-    document.title = `${EXERCISES[id].name} form`;
-    openGuide(id);
-  } else {
-    show('home');
-    document.title = 'Reps form check';
-    animate($('heroFigure'), 'squat');
+  const [id, action] = hash.split('-');
+  try {
+    if (hash === 'new') {
+      document.title = 'New set';
+      openNew();
+      show('new');
+    } else if (hash === 'record') {
+      showLive('recordControls', 'Record a set');
+      record.open(showProblem);
+    } else if (hash.startsWith('set-')) {
+      const found = await review.open(hash.slice(4));
+      if (mine !== turn) return;
+      if (!found) return void location.replace('#');
+      document.title = 'Your set';
+      show('set');
+    } else if (hash === 'learn') {
+      document.title = 'Learn the form';
+      show('learn');
+    } else if (hash === 'settings') {
+      document.title = 'Settings';
+      await openSettings();
+      if (mine === turn) show('settings');
+    } else if (hash === 'speed') {
+      showLive('speedControls', 'Speed test');
+      speed.open(showProblem);
+    } else if (EXERCISES[id] && action === 'check') {
+      showLive('coachControls', `${EXERCISES[id].name} check`);
+      coach.open(id, showProblem);
+    } else if (EXERCISES[id]) {
+      document.title = `${EXERCISES[id].name} form`;
+      show('guide');
+      openGuide(id);
+    } else {
+      document.title = 'Reps';
+      const any = await openSets();
+      if (mine !== turn) return;
+      show('sets');
+      if (!any) animate($('heroFigure'), 'squat');
+    }
+  } catch (error) {
+    console.error(error);
+    if (mine === turn) showProblem(error.message ?? 'Something went wrong. Please try again.');
   }
 }
 
-$('startCheck').addEventListener('click', coach.allowVoice);
+$('startCheck').addEventListener('click', unlock);
 $('leave').addEventListener('click', () => {
   const [id, action] = location.hash.slice(1).split('-');
-  location.hash = action === 'check' ? id : '';
+  location.hash = action === 'check' ? id : id === 'record' ? 'new' : 'settings';
 });
-$('retry').addEventListener('click', () => retry?.());
+$('retry').addEventListener('click', route);
 addEventListener('hashchange', route);
 route();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(error => console.warn('Offline use unavailable', error));

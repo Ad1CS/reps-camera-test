@@ -1,5 +1,6 @@
 // Camera, body tracking and the frame loop. Screens plug in through `start({ onFrame, ... })`.
-import { FilesetResolver, PoseLandmarker } from './vendor/vision_bundle.mjs';
+import { PoseLandmarker } from './vendor/vision_bundle.mjs';
+import { settings as saved, save } from './settings.js';
 
 const $ = id => document.getElementById(id);
 export const video = $('video');
@@ -12,12 +13,15 @@ const MODELS = {
 };
 const ENGINE = { js: 'vendor/vision_wasm_internal.js', wasm: 'vendor/vision_wasm_internal.wasm', bytes: 13_793_926 };
 
-export const settings = { facing: 'environment', model: 'Fast', delegate: 'GPU' };
-let stream = null, tracker = null, busy = true, running = false, visit = 0;
+export const settings = { facing: saved.facing, model: saved.model, delegate: 'GPU' };
+let stream = null, tracker = null, loadedModel = null, busy = true, running = false, visit = 0;
 let handlers = {};
 let engineURL;
 const buffers = {};
 let lockSize = false;
+
+/** The live picture (and sound, if asked for), for recording. */
+export const currentStream = () => stream;
 
 /** While a clip is recorded the picture size must not change. */
 export const keepSize = value => { lockSize = value; };
@@ -76,6 +80,7 @@ async function loadTracker() {
     settings.delegate = 'CPU';
     tracker = await create('CPU');
   }
+  loadedModel = settings.model;
 }
 
 function closeCamera() {
@@ -87,10 +92,17 @@ async function openCamera() {
   const mine = visit;
   closeCamera();
   showLoading('Opening the camera…');
-  const opened = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: { facingMode: settings.facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
-  });
+  const [width, height] = handlers.highQuality ? [1920, 1080] : [1280, 720];
+  const picture = { facingMode: settings.facing, width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: 30 } };
+  let opened;
+  try {
+    opened = await navigator.mediaDevices.getUserMedia({ video: picture, audio: !!handlers.sound });
+  } catch (error) {
+    if (!handlers.sound || error.name === 'NotReadableError') throw error;
+    // No microphone permission shouldn't stop the recording.
+    opened = await navigator.mediaDevices.getUserMedia({ video: picture });
+    handlers.onNoSound?.();
+  }
   // The screen may have been closed while iOS was asking for permission.
   if (mine !== visit) return void opened.getTracks().forEach(track => track.stop());
   stream = opened;
@@ -148,7 +160,7 @@ export async function start(newHandlers) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   await change(async () => {
     await openCamera();
-    if (!tracker && mine === visit) await loadTracker();
+    if ((!tracker || loadedModel !== settings.model) && mine === visit) await loadTracker();
   });
   if (mine === visit) nextFrame(mine);
 }
@@ -162,10 +174,12 @@ export function stop() {
 
 export const flip = () => change(async () => {
   settings.facing = settings.facing === 'user' ? 'environment' : 'user';
+  save({ facing: settings.facing });
   await openCamera();
 });
 export const switchModel = () => change(async () => {
   settings.model = settings.model === 'Fast' ? 'Accurate' : 'Fast';
+  save({ model: settings.model });
   await loadTracker();
 });
 export const switchProcessor = () => change(async () => {
@@ -190,14 +204,18 @@ function nextFrame(mine) {
 }
 
 function track() {
-  if (!lockSize && (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) {
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+  // Normally only the lines are drawn, on a clear layer over the live picture, which keeps phones cool.
+  const scale = handlers.paintPicture ? 1 : Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+  const width = Math.round(video.videoWidth * scale), height = Math.round(video.videoHeight * scale);
+  if (!lockSize && (canvas.width !== width || canvas.height !== height)) {
+    canvas.width = width;
+    canvas.height = height;
   }
   const now = performance.now();
   const result = tracker.detectForVideo(video, now);
   const cost = performance.now() - now;
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  if (handlers.paintPicture) ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  else ctx.clearRect(0, 0, canvas.width, canvas.height);
   handlers.onFrame({ points: result.landmarks[0] ?? null, world: result.worldLandmarks[0] ?? null, now, cost });
 }
 

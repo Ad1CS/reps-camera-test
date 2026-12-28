@@ -4,41 +4,73 @@
 <meta charset="utf-8">
 <!-- Blocks every connection except to this page's own files. The tracking library would otherwise
      send usage statistics to Google. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; connect-src 'self' blob:; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Learn six gym exercises, then let your iPhone camera check your form.">
+<meta name="description" content="Film your set: Reps works out the exercise, counts your reps and makes a video to share.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f7c600">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reps">
-<title>Reps form check</title>
+<title>Reps</title>
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<main id="home" class="page">
+<main id="sets" class="page tabbed">
   <header class="hero">
-    <div class="intro">
-      <h1>Check your lifting form</h1>
-      <p>Learn the movement, then let your iPhone watch you and tell you what to fix.</p>
+    <div id="welcome">
+      <h1>Film your set and count your reps</h1>
+      <p>Prop up your iPhone and start lifting. Reps works out the exercise, counts, and makes a video to share.</p>
+      <svg id="heroFigure" role="img" aria-label="A person doing a barbell squat"></svg>
     </div>
-    <svg id="heroFigure" role="img" aria-label="A person doing a barbell squat"></svg>
+    <div id="week" hidden>
+      <h1>This week</h1>
+      <dl id="weekNumbers"></dl>
+    </div>
   </header>
   <div class="body">
-    <h2>Pick an exercise</h2>
-    <ul id="list"></ul>
-    <p class="small">Your video is checked on this phone and never uploaded.</p>
-    <a class="button quiet" href="#speed">Test this phone’s speed</a>
+    <a class="button" href="#new">Record a set</a>
+    <div id="history"></div>
   </div>
+</main>
+
+<main id="learn" class="page tabbed" hidden>
+  <div class="body">
+    <h1>Learn the form</h1>
+    <p class="lead">See how each exercise is done, then let the camera check you.</p>
+    <ul id="list" class="rows"></ul>
+  </div>
+</main>
+
+<main id="new" class="page" hidden>
+  <div id="load">
+    <a class="round" href="#" aria-label="Back to your sets"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></a>
+    <h1>New set</h1>
+    <label for="weight">Weight</label>
+    <div class="stepper">
+      <button id="less" class="round" aria-label="Less weight"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <input id="weight" type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="0">
+      <button id="more" class="round" aria-label="More weight"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div>
+    <p id="weightHint"></p>
+  </div>
+  <div class="body">
+    <div class="field"><span id="unitLabel">Unit</span><div id="unit" class="switch" role="group" aria-labelledby="unitLabel"></div></div>
+    <div class="field"><label for="newExercise">Exercise</label><select id="newExercise"></select></div>
+    <label class="field"><span>Record sound<small>iOS pauses your music while the microphone is on.</small></span><input id="sound" type="checkbox" role="switch"></label>
+    <p id="newTip" class="small"></p>
+  </div>
+  <div class="bar"><button id="openCamera" class="button">Open camera</button></div>
 </main>
 
 <main id="guide" class="page" hidden>
   <div id="demo">
-    <a class="round" href="#" aria-label="All exercises"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></a>
+    <a class="round" href="#learn" aria-label="All exercises"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></a>
     <svg id="demoFigure" role="img"></svg>
     <button id="pause" class="round" aria-label="Pause the demo"></button>
   </div>
@@ -67,6 +99,8 @@
     <video id="video" playsinline muted autoplay></video>
     <canvas id="canvas"></canvas>
     <div id="depth" hidden><i></i></div>
+    <p id="count" hidden></p>
+    <p id="countdown" aria-live="assertive" hidden></p>
     <p id="message" role="status"></p>
     <div id="loading">
       <p id="loadingText">Loading…</p>
@@ -74,6 +108,11 @@
     </div>
   </div>
   <ul id="checks"></ul>
+  <div id="recordControls" class="controls">
+    <button id="flipRecord" class="button quiet">Flip</button>
+    <button id="shutter" aria-label="Start recording"><i></i></button>
+    <button id="timer" class="button quiet"></button>
+  </div>
   <div id="coachControls" class="controls">
     <button id="flip" class="button quiet">Flip camera</button>
     <button id="voice" class="button quiet" aria-pressed="true"></button>
@@ -88,14 +127,77 @@
   </div>
 </main>
 
-<main id="problem" class="page" hidden>
-  <div class="body">
-    <h1>The camera didn’t start</h1>
-    <p id="problemText" role="alert"></p>
-    <button id="retry" class="button">Try again</button>
-    <a class="button quiet" href="#">All exercises</a>
+<main id="set" class="page" hidden>
+  <div id="top2">
+    <a class="round" href="#" aria-label="Back to your sets"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></a>
+    <h1 id="setName"></h1>
+    <button id="deleteSet" class="button quiet">Delete</button>
+  </div>
+  <div class="split">
+    <div>
+      <div id="player">
+        <video id="playback" playsinline preload="auto"></video>
+        <canvas id="overlay"></canvas>
+        <button id="play" aria-label="Play"></button>
+      </div>
+      <div id="timeline">
+        <div id="track"><i id="kept"></i><div id="marks"></div><b id="head"></b></div>
+        <button id="trimStart" class="handle" role="slider" aria-label="Start of the video"></button>
+        <button id="trimEnd" class="handle" role="slider" aria-label="End of the video"></button>
+      </div>
+    </div>
+    <div class="body">
+      <p id="notice" role="status" hidden></p>
+      <div class="field big"><span id="repCount"></span><div><button id="removeRep" class="button quiet">Remove</button><button id="addRep" class="button quiet">Add here</button></div></div>
+      <div class="field"><label for="setExercise">Exercise</label><select id="setExercise"></select></div>
+      <div class="field"><label for="setWeight">Weight</label><span class="inline"><input id="setWeight" type="text" inputmode="decimal" autocomplete="off" maxlength="6"><span id="setUnit" class="switch" role="group" aria-label="Unit"></span></span></div>
+      <div id="formResult"></div>
+      <div id="making" hidden><progress id="makingBar" max="1" value="0"></progress><p id="makingText">Making your video…</p></div>
+      <button id="make" class="button">Make video</button>
+      <button id="shareVideo" class="button" hidden>Save or share video</button>
+      <button id="cancelMake" class="button quiet" hidden>Cancel</button>
+      <button id="shareOriginal" class="button quiet">Share without graphics</button>
+    </div>
   </div>
 </main>
+
+<main id="settings" class="page tabbed" hidden>
+  <div class="body">
+    <h1>Settings</h1>
+    <div class="field"><span id="unitLabel2">Weight unit</span><div id="settingsUnit" class="switch" role="group" aria-labelledby="unitLabel2"></div></div>
+    <label class="field"><span>Speak out loud<small>Counts your reps and tells you what to fix.</small></span><input id="settingsVoice" type="checkbox" role="switch"></label>
+    <div class="field"><span id="trackLabel">Body tracking<small>Accurate is slower. Use it if the lines jump around.</small></span><div id="settingsModel" class="switch" role="group" aria-labelledby="trackLabel"></div></div>
+    <a class="field" href="#speed"><span>Speed test<small>Check how well this phone tracks you.</small></span><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></a>
+    <h2>Your videos</h2>
+    <p id="storageText"></p>
+    <p class="small">They stay on this phone, inside this page. Clearing Safari’s website data deletes them, so save the ones you like to Photos.</p>
+    <div id="install"><h2>Add it to your Home Screen</h2><p>In Safari, tap Share, then Add to Home Screen. It opens full screen, works without internet, and Safari won’t clear your sets after a week away.</p></div>
+    <button id="deleteAll" class="button quiet">Delete all sets</button>
+    <p class="small about">General guidance only, not medical advice. Stop if anything hurts. Uses MediaPipe, Mediabunny and Archivo.</p>
+  </div>
+</main>
+
+<main id="problem" class="page" hidden>
+  <div class="body">
+    <h1>That didn’t work</h1>
+    <p id="problemText" role="alert"></p>
+    <button id="retry" class="button">Try again</button>
+    <a class="button quiet" href="#">Your sets</a>
+  </div>
+</main>
+
+<nav id="tabs" aria-label="Main">
+  <a href="#" data-tab="sets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11"/></svg>Sets</a>
+  <a href="#learn" data-tab="learn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M12 8.5 7.5 14l6 1.5L11.5 21M7.5 14 4 12.5M12 8.5l5 3.5"/></svg>Form</a>
+  <a href="#settings" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>Settings</a>
+</nav>
+
+<dialog id="confirm">
+  <h2 id="confirmTitle"></h2>
+  <p id="confirmText"></p>
+  <button id="confirmYes" class="button danger"></button>
+  <button id="confirmNo" class="button quiet" autofocus>Keep</button>
+</dialog>
 
 <dialog id="summary">
   <h2 id="summaryTitle"></h2>
@@ -122,6 +224,6 @@
   <button class="button quiet close">Close</button>
 </dialog>
 
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

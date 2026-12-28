@@ -148,8 +148,24 @@ export function measure(world, visibility) {
     lean: between(sub(shoulders, hips), [0, -1, 0]),
     /** 1 when facing the camera, 0 when side-on. */
     facing: Math.abs(across[0]) / (Math.hypot(across[0], across[2]) || 1),
+    /** How far the wrists are above the shoulders, in metres. */
+    wristUp: wristUp(world, visibility),
+    /** How far one foot is in front of the other, in metres. Feet simply being wide apart don't count. */
+    split: allSeen(['ankleL', 'ankleR']) ? splitStance(world) : null,
     kneeGap: allSeen(['kneeL', 'kneeR', 'ankleL', 'ankleR']) ? width(J.kneeL, J.kneeR) / Math.max(width(J.ankleL, J.ankleR), 0.05) : null,
   };
+}
+
+function splitStance(world) {
+  const hip = sub(world[J.hipL], world[J.hipR]), feet = sub(world[J.ankleL], world[J.ankleR]);
+  const size = Math.hypot(hip[0], hip[2]) || 1;
+  return Math.abs(feet[0] * hip[2] - feet[2] * hip[0]) / size;
+}
+
+function wristUp(world, visibility) {
+  const heights = ['L', 'R'].filter(side => visibility[J['wrist' + side]] >= SEEN && visibility[J['shoulder' + side]] >= SEEN)
+    .map(side => world[J['shoulder' + side]].y - world[J['wrist' + side]].y);
+  return heights.length ? heights.reduce((a, b) => a + b, 0) / heights.length : null;
 }
 
 // ---------- The exercises ----------
@@ -252,8 +268,9 @@ export const EXERCISES = {
     needs: ['shoulder', 'elbow', 'wrist', 'hip'],
     camera: { angle: 45, text: 'Place the phone at chest height, 2 to 3 metres away. Leave space above you so it still sees your hands overhead.' },
     start: 'Hold the weight at your shoulders',
-    effort: m => 180 - m.elbow, rest: 80, begin: 68, goal: 42, target: { joint: 'elbow', label: 'Elbow' },
-    ready: m => m.upperArm < 95,
+    // Counted by how high the hands are: overhead, the arms often cover the face and the elbow angle gets shaky.
+    effort: m => m.wristUp === null ? null : 100 - 200 * m.wristUp, rest: 62, begin: 54, goal: 36, target: { joint: 'elbow', label: 'Elbow' },
+    ready: m => m.wristUp > -0.15,
     steps: [
       'Hold the weight at shoulder height, hands just wider than your shoulders.',
       'Squeeze your glutes and stomach so your back stays still.',
@@ -297,6 +314,7 @@ export const EXERCISES = {
     needs: ['shoulder', 'hip', 'knee', 'ankle'],
     camera: { angle: 90, text: 'Place the phone at hip height, 2 to 3 metres away. Turn side-on so it sees you from head to feet.' },
     start: 'Stand tall, holding the weight',
+    startsLow: true,
     effort: m => m.hip, rest: 150, begin: 135, goal: 95, target: { joint: 'hip', label: 'Hip' },
     steps: [
       'Stand with the bar over the middle of your feet, touching your shins.',
@@ -319,7 +337,7 @@ export const EXERCISES = {
 // ---------- Following a set ----------
 
 const SMOOTH_MS = 90;
-const READY_MS = 600;
+const READY_MS = 400;
 const SHORTEST_REP_MS = 350;
 const LOST_MS = 1200;
 
@@ -340,7 +358,7 @@ export class Coach {
 
   update(raw, time) {
     const { exercise } = this;
-    const effortSeen = raw && Number.isFinite(exercise.effort(raw)) && exercise.effort(raw) !== null
+    const effortSeen = raw && exercise.effort(raw) !== null && Number.isFinite(exercise.effort(raw))
       && raw[exercise.target.joint] !== null;
     if (!effortSeen) {
       // A short dropout is normal; a long one means the person left, so an unfinished rep is dropped.
@@ -360,12 +378,19 @@ export class Coach {
 
     if (this.phase === 'waiting') {
       const ready = effort >= exercise.rest && (exercise.ready?.(m) ?? true);
+      // A deadlift starts at the bottom, holding the bar.
+      const low = exercise.startsLow && effort < exercise.begin;
+      if (!low) this.lowSince = null;
+      else if ((this.lowSince ??= time) <= time - READY_MS) {
+        this.phase = 'moving';
+        this.rep = { started: this.lowSince, hardestAt: time, frames: [], hardest: m, least: effort };
+      }
       if (!ready) this.readySince = null;
       else if ((this.readySince ??= time) <= time - READY_MS) this.phase = 'rest';
     } else if (this.phase === 'rest') {
       if (effort < exercise.begin) {
         this.phase = 'moving';
-        this.rep = { started: time, frames: [], hardest: m, least: effort };
+        this.rep = { started: time, hardestAt: time, frames: [], hardest: m, least: effort };
       }
     }
     if (this.phase === 'moving') {
@@ -373,11 +398,12 @@ export class Coach {
       if (effort < this.rep.least) {
         this.rep.least = effort;
         this.rep.hardest = m;
+        this.rep.hardestAt = time;
       }
       if (effort >= exercise.rest) {
         this.phase = 'rest';
         if (time - this.rep.started >= SHORTEST_REP_MS) {
-          finished = this.#judge(this.rep);
+          finished = { ...this.#judge(this.rep), start: this.rep.started, hard: this.rep.hardestAt, end: time };
           this.reps.push(finished);
         }
         this.rep = null;
