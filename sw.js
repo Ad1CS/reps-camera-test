@@ -1,6 +1,6 @@
 // Keeps the app working without internet. Change VERSION with every release: phones then fetch the whole new
 // version in the background and switch to it the next time the app is opened, never mixing old and new files.
-const VERSION = '6';
+const VERSION = '7';
 const SHELL = `reps-app-${VERSION}`;
 const LARGE = 'reps-tracking-1'; // change only when the files in vendor/ or models/ change
 const FILES = [

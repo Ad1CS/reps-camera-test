@@ -113,6 +113,17 @@ test('Reps done before the movement is recognised still count', () => {
   assert.equal(result.reps.length, 5);
 });
 
+test('A wrong first guess corrects itself during the set', () => {
+  const tracker = new SetTracker(null);
+  let { time } = perform('raise', { movement: null, reps: 1, tracker });
+  assert.equal(tracker.movement, 'raise');
+  const { updates } = perform('fly', { movement: null, reps: 5, tracker, start: time });
+  const last = updates.at(-1);
+  assert.equal(last.movement, 'fly');
+  assert.equal(last.count, tracker.result().reps.length);
+  assert.equal(tracker.result().movement, 'fly');
+});
+
 test('Arms working one at a time: each side counts', () => {
   const tracker = new SetTracker('curl', { sided: true });
   let time = 0;

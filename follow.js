@@ -206,9 +206,10 @@ export class SetTracker {
       if (id === this.movement) rep = states[id].rep;
       if (!this.chosen) this.#vote(id, states[id].rep);
     }
-    if (!this.movement) {
+    // Keeps checking after every rep, so a wrong first guess corrects itself during the set.
+    if (!this.chosen && Object.values(states).some(state => state.rep)) {
       const [first] = this.guesses();
-      if (first?.sure) {
+      if (first?.sure && first.movement !== this.movement) {
         this.movement = first.movement;
         justFound = true;
         rep = this.follower.reps.at(-1) ?? null;
@@ -228,9 +229,13 @@ export class SetTracker {
   guesses() {
     const list = Object.entries(this.votes).map(([movement, fits]) => {
       const { reps } = this.followers[movement];
-      return { movement, fit: fits.reduce((a, b) => a + b, 0) / fits.length, began: reps[0]?.start ?? Infinity };
-    }).sort((a, b) => b.fit - a.fit);
+      return { movement, fit: fits.reduce((a, b) => a + b, 0) / fits.length, count: fits.length, began: reps[0]?.start ?? Infinity };
+    });
     if (!list.length) return [];
+    // One rep that fits perfectly says less than five that fit well: the right movement explains most of the set.
+    const most = Math.max(0, ...list.filter(({ fit }) => fit >= SURE).map(({ count }) => count));
+    for (const item of list) item.fit *= Math.min(1, item.count / (most * 0.6 || 1));
+    list.sort((a, b) => b.fit - a.fit);
     // A curl and a pushdown trace the same path; they differ in which end you start from. The movement that
     // began first is the right one, because the other only fits from halfway through the first rep.
     const [key] = MOVEMENTS[list[0].movement].signal;
