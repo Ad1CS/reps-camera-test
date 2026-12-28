@@ -1,12 +1,12 @@
 // Keeps the app working without internet. Change VERSION with every release: phones then fetch the whole new
 // version in the background and switch to it the next time the app is opened, never mixing old and new files.
-const VERSION = '8';
+const VERSION = '9';
 const SHELL = `reps-app-${VERSION}`;
 const LARGE = 'reps-tracking-1'; // change only when the files in vendor/ or models/ change
 const FILES = [
-  './', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.png', 'icon-512.png', 'figure.bin', 'muscles.png',
-  'app.js', 'art.js', 'body-map.js', 'body.js', 'browse.js', 'camera.js', 'coach.js', 'counter.js', 'dialog.js',
-  'dom.js', 'edit.js', 'exercise.js', 'export.js', 'figure-camera.js', 'figure.js', 'follow.js', 'gear.js',
+  './', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.png', 'icon-512.png', 'figure.bin', 'muscles.png', 'thumbs.webp',
+  'app.js', 'art.js', 'body-map.js', 'body.js', 'bodyart.js', 'browse.js', 'camera.js', 'coach.js', 'colours.js', 'counter.js',
+  'dialog.js', 'dom.js', 'done.js', 'insights.js', 'plates.js', 'repbar.js', 'rest.js', 'edit.js', 'exercise.js', 'export.js', 'figure-camera.js', 'figure.js', 'follow.js', 'gear.js',
   'library.js', 'log.js', 'motions.js', 'movements.js', 'overlay.js', 'placement.js', 'player.js', 'pose.js',
   'prefs.js', 'record.js', 'review.js', 'settings.js', 'setup.js', 'speed.js', 'store.js', 'templates.js',
   'voice.js',

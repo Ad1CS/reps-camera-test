@@ -3,20 +3,27 @@ import * as camera from './camera.js';
 import { $ } from './dom.js';
 import { JOINTS as J } from './body.js';
 import { exercise as find, withMovement } from './library.js';
-import { MOVEMENTS } from './movements.js';
+import { BodyArt } from './bodyart.js';
+import { colourOf, hexOf } from './colours.js';
+import { showReps } from './repbar.js';
+import { stopRest } from './rest.js';
+import { MOVEMENTS, lowersFirst } from './movements.js';
 import { SetTracker } from './follow.js';
 import { placement } from './placement.js';
 import { defaultTrim } from './edit.js';
-import { clock, formatWeight, nextCountdown, settings } from './settings.js';
+import { clock, convert, formatWeight, nextCountdown, settings } from './settings.js';
 import { inspect, thumbnail, tidy } from './export.js';
-import { beep, hush, say, unlock } from './voice.js';
+import { beep, clank, fanfare, hush, say, unlock } from './voice.js';
 import * as store from './store.js';
 
 const FEEDBACK_MS = 2200;
 
+const art = new BodyArt(camera.ctx);
+
 let phase = 'idle'; // idle, countdown, recording, saving
 let ready = false, chosen = null, tracker = null, recording = null, countdownTimer = 0, startedAt = 0;
 let lastRep = null, shownCount = -1, onError = null, current = 0;
+let record = 0, beaten = false; // the most reps done with at least this weight, and whether this set has passed it
 
 function message(text, kind = '') {
   const box = $('message');
@@ -48,6 +55,16 @@ function showCount(count) {
   shownCount = count;
 }
 
+/** The rail at the side: how far into the rep you are, in the direction the body moves. */
+export function showRail(movement, state) {
+  const rail = $('rail');
+  rail.hidden = !state;
+  if (!state) return;
+  rail.classList.toggle('up', !lowersFirst(movement));
+  rail.classList.toggle('full', state.moving && state.progress > 0.93);
+  rail.style.setProperty('--at', state.progress.toFixed(3));
+}
+
 /** The joint this movement is counted by, with its angle, if it's an angle at all. */
 export function angleLabel(movement, points, measured) {
   const [key] = MOVEMENTS[movement].signal;
@@ -59,22 +76,37 @@ export function angleLabel(movement, points, measured) {
 
 function onFrame({ points, measured, now }) {
   if (phase !== 'recording') {
-    if (points) camera.drawBody(points);
+    art.draw(points, now, { colour: hexOf(chosen) });
     if (phase === 'idle') message(placement(points, measured, chosen?.movement) ?? 'Ready when you are');
     return;
   }
 
-  const { movement, count, measured: smooth, rep, justFound } = tracker.update(measured, now);
-  if (points) camera.drawBody(points, { labels: movement ? angleLabel(movement, points, smooth) : [] });
+  const { movement, count, state, measured: smooth, rep, justFound } = tracker.update(measured, now);
+  const exercise = chosen ?? (movement ? withMovement(movement)[0] : null);
+  if (rep) {
+    art.burst(now, rep.good);
+    clank(rep.good);
+  }
+  art.draw(points, now, { colour: hexOf(exercise), movement, labels: movement && points ? angleLabel(movement, points, smooth) : [] });
+  showRail(movement, state);
+  if (justFound) $('live').dataset.colour = colourOf(exercise);
+  showReps($('liveReps'), tracker.follower?.reps ?? [], { animate: true });
   $('score').textContent = clock((now - startedAt) / 1000);
   if (!chosen) $('liveName').textContent = movement ? MOVEMENTS[movement].name : 'Watching…';
   showCount(count);
 
   if (rep) {
     lastRep = { good: rep.good, cue: rep.cue, at: now };
-    const spoken = rep.good ? String(count) : `${count}. ${rep.cue}`;
+    const best = record > 0 && count > record && !beaten;
+    if (best) {
+      beaten = true;
+      lastRep.best = true;
+      fanfare();
+    }
+    const spoken = best ? `${count}. New best` : rep.good ? String(count) : `${count}. ${rep.cue}`;
     say(justFound && !chosen ? `${MOVEMENTS[movement].name}. ${spoken}` : spoken, { always: true });
   }
+  if (lastRep?.best && now - lastRep.at < FEEDBACK_MS) return message('New best', 'best');
   if (lastRep && !lastRep.good && now - lastRep.at < FEEDBACK_MS) return message(lastRep.cue, 'fix');
   const problem = placement(points, measured, movement);
   message(problem ?? (movement ? '' : 'Do a rep and I’ll work out the exercise'));
@@ -125,10 +157,13 @@ function startRecording() {
   recording = { recorder, stopped };
   tracker = new SetTracker(chosen?.movement ?? null, chosen ?? undefined);
   lastRep = null;
+  beaten = false;
   shownCount = -1;
+  art.reset();
+  showReps($('liveReps'), []);
   startedAt = performance.now();
   phase = 'recording';
-  $('count').hidden = false;
+  $('count').hidden = $('liveReps').hidden = false;
   $('score').className = 'on';
   showCount(0);
   beep(1320, 0.35);
@@ -157,6 +192,7 @@ async function finish() {
     const { movement, confidence, reps, maybe } = tracker.result();
     const inVideo = reps.map(rep => ({
       start: toVideo(rep.start) / 1000, hard: toVideo(rep.hard) / 1000, end: Math.min(toVideo(rep.end) / 1000, duration), good: rep.good, cue: rep.cue,
+      ...pace(rep),
     }));
     const set = {
       id: crypto.randomUUID(), createdAt: Date.now(), exercise: chosen?.id ?? await likely(movement), movement, confidence, maybe, chosen: !!chosen,
@@ -169,10 +205,25 @@ async function finish() {
     await store.add(set, { blob, frames });
     store.protect();
     phase = 'idle';
-    if (visit === current) location.replace(`#set-${set.id}`);
+    // Something to celebrate, unless there's still something to sort out first.
+    if (visit === current) location.replace(`#${set.chosen && inVideo.length ? 'done' : 'set'}-${set.id}`);
   } catch (error) {
     fail(error.message);
   }
+}
+
+const short = value => value ? Math.round(value * 1000) / 1000 : null;
+/** How far and how fast a rep went, for the numbers shown after the set. */
+export const pace = rep => ({ range: short(rep.range), out: short(rep.out), back: short(rep.back) });
+
+/** The most reps ever done of this exercise with this weight or more. */
+async function findRecord() {
+  const mine = current;
+  record = 0;
+  if (!chosen) return;
+  const kilos = convert(settings.weight, settings.unit, 'kg') - 0.05;
+  const sets = (await store.all()).filter(set => find(set.exercise)?.id === chosen.id && convert(set.weight, set.unit, 'kg') >= kilos);
+  if (mine === current) record = Math.max(0, ...sets.map(set => set.reps.length));
 }
 
 /** A recognised movement still has many exercises. The one done most recently is the best guess, then the most common. */
@@ -199,7 +250,11 @@ export function open(newOnError) {
   $('score').textContent = formatWeight(settings.weight, settings.unit);
   $('score').className = '';
   $('checks').replaceChildren();
-  $('count').hidden = $('countdown').hidden = true;
+  $('live').dataset.colour = colourOf(chosen);
+  $('count').hidden = $('countdown').hidden = $('rail').hidden = $('liveReps').hidden = true;
+  art.reset();
+  stopRest();
+  findRecord().catch(() => {});
   message('');
   showControls();
   camera.start({
@@ -216,6 +271,7 @@ export function close() {
   if (phase === 'countdown') cancelCountdown();
   // Leaving in the middle of a recording, for example with the back gesture, still keeps it.
   if (phase === 'recording') finish();
+  $('rail').hidden = $('liveReps').hidden = true;
   $('leave').hidden = $('flip').hidden = $('timer').hidden = $('flip').disabled = false;
   hush();
 }

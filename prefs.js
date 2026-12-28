@@ -2,12 +2,16 @@
 import { $ } from './dom.js';
 import { choices, confirm } from './dialog.js';
 import { count, formatNumber, save, settings } from './settings.js';
+import { BARS } from './plates.js';
 import { settings as camera } from './camera.js';
-import { unlock } from './voice.js';
+import { clank, unlock } from './voice.js';
 import * as store from './store.js';
 
 export async function openSettings() {
-  choices($('settingsUnit'), [['kg', 'kg'], ['lb', 'lb']], settings.unit, unit => save({ unit }));
+  const bars = () => choices($('settingsBar'), BARS[settings.unit].map(weight => [weight, String(weight)]), settings.bar || BARS[settings.unit][0], bar => save({ bar }));
+  choices($('settingsUnit'), [['kg', 'kg'], ['lb', 'lb']], settings.unit, unit => { save({ unit, bar: 0 }); bars(); });
+  bars();
+  $('settingsClank').checked = settings.clank;
   $('settingsVoice').checked = settings.voice;
   choices($('settingsModel'), [['Fast', 'Fast'], ['Accurate', 'Accurate']], settings.model, model => { save({ model }); camera.model = model; });
   $('install').hidden = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
@@ -17,6 +21,7 @@ export async function openSettings() {
   $('deleteAll').hidden = !sets.length;
 }
 $('settingsVoice').addEventListener('change', () => { save({ voice: $('settingsVoice').checked }); unlock(); });
+$('settingsClank').addEventListener('change', () => { save({ clank: $('settingsClank').checked }); unlock(); setTimeout(clank, 80); });
 $('deleteAll').addEventListener('click', async () => {
   if (!await confirm('Delete all sets?', 'All sets and videos are removed for good. Videos you saved to Photos are kept.', 'Delete')) return;
   await store.removeAll();

@@ -219,7 +219,7 @@ const tBarRow = {
   body: bent(55, [0, 0.80, -0.24]),
   feet: standing(0.24, 0.3, 0),
   hands: (t, T) => sides(s => ({ at: lerp(hang(T, s, s * 0.07, 0.16), T.chest(s * 0.07, -0.27, 0.17), t), thumb: [0, 0.25, 1], elbow: [s * 0.4, 0.8, -1] })),
-  things: p => { const m = add(lerp(p.gripL, p.gripR, 0.5), [0, -0.05, 0]), far = [0, 0.06, -1.25], way = norm(sub(m, far)), end = add(m, way, 0.3); return [...G.rod(far, end, 0.017), ...G.disc(add(m, way, 0.2), way, 0.19, 0.05, { rings: [0.2, 0.8, 0] }), ...G.handle(p.gripL, [0, 0.25, 1]), ...G.handle(p.gripR, [0, 0.25, 1]), ...G.rod(p.gripL, p.gripR, 0.012), ...G.pad([0, 0.03, -1.27], [0.22, 0.22, 0.06])]; },
+  things: p => { const m = add(lerp(p.gripL, p.gripR, 0.5), [0, -0.05, 0]), far = [0, 0.06, -1.25], way = norm(sub(m, far)), end = add(m, way, 0.3); return [...G.rod(far, end, 0.017), ...G.disc(add(m, way, 0.2), way, 0.19, 0.05, { rings: [0.2, 0.8, 0], fill: 'plate' }), ...G.handle(p.gripL, [0, 0.25, 1]), ...G.handle(p.gripR, [0, 0.25, 1]), ...G.rod(p.gripL, p.gripR, 0.012), ...G.pad([0, 0.03, -1.27], [0.22, 0.22, 0.06])]; },
 };
 const oneArmRow = {
   view: [-62, 12],
@@ -557,7 +557,7 @@ const hackSquat = (() => {
     body: t => ({ hips: add(top, up, -0.43 * t), pelvis: { lean: -tilt }, head: { lean: -tilt + 6 } }),
     feet: () => sides(s => ({ at: [s * 0.16, feet[1], feet[2]], toe: [s * 0.2, 0.45, 0.88], up: [0, 0.88, -0.45], knee: [s * 0.3, 0.6, 1] })),
     hands: (t, T) => sides(s => ({ at: T.chest(s * 0.26, 0.1, 0.13), thumb: T.chestWay([0, -1, -0.2]), elbow: T.chestWay([s, -1, 0.3]) })),
-    things: (p, pose, t, T) => [...G.pad(T.chest(0, -0.2, -0.165), [0.36, 0.86, 0.07], front, up), ...[1, -1].flatMap(s => [...G.pad(T.chest(s * 0.15, 0.11, 0.0), [0.1, 0.22, 0.07], up, front), ...G.handle(T.chest(s * 0.26, 0.1, 0.13), T.chestWay([0, 1, 0.2])), ...G.rod(add(T.chest(s * 0.24, -0.7, -0.22), up, -0.0), T.chest(s * 0.24, 0.2, -0.22), 0.02), ...G.disc(T.chest(s * 0.36, -0.1, -0.24), [1, 0, 0], 0.2, 0.045, { rings: [0.2, 0.8, 0] })]), ...[1, -1].flatMap(s => G.rod(add(top, [s * 0.24, -0.66, 0.24]), add(top, [s * 0.24, 0.72, -0.72]), 0.022)), ...G.pad([0, feet[1] - 0.1, feet[2] + 0.1], [0.62, 0.42, 0.04], [0, 0.88, -0.45], [0, 0.45, 0.88]), ...G.rod([0, 0.05, 0.58], [0, feet[1] - 0.1, feet[2] + 0.12], 0.03), ...[1, -1].flatMap(s => G.rod([s * 0.24, 0.03, 0.62], [s * 0.24, 0.03, -0.75], 0.025)), ...[1, -1].flatMap(s => G.rod([s * 0.24, 0.03, -0.72], add(top, [s * 0.24, 0.72, -0.72]), 0.025))],
+    things: (p, pose, t, T) => [...G.pad(T.chest(0, -0.2, -0.165), [0.36, 0.86, 0.07], front, up), ...[1, -1].flatMap(s => [...G.pad(T.chest(s * 0.15, 0.11, 0.0), [0.1, 0.22, 0.07], up, front), ...G.handle(T.chest(s * 0.26, 0.1, 0.13), T.chestWay([0, 1, 0.2])), ...G.rod(add(T.chest(s * 0.24, -0.7, -0.22), up, -0.0), T.chest(s * 0.24, 0.2, -0.22), 0.02), ...G.disc(T.chest(s * 0.36, -0.1, -0.24), [1, 0, 0], 0.2, 0.045, { rings: [0.2, 0.8, 0], fill: 'plate' })]), ...[1, -1].flatMap(s => G.rod(add(top, [s * 0.24, -0.66, 0.24]), add(top, [s * 0.24, 0.72, -0.72]), 0.022)), ...G.pad([0, feet[1] - 0.1, feet[2] + 0.1], [0.62, 0.42, 0.04], [0, 0.88, -0.45], [0, 0.45, 0.88]), ...G.rod([0, 0.05, 0.58], [0, feet[1] - 0.1, feet[2] + 0.12], 0.03), ...[1, -1].flatMap(s => G.rod([s * 0.24, 0.03, 0.62], [s * 0.24, 0.03, -0.75], 0.025)), ...[1, -1].flatMap(s => G.rod([s * 0.24, 0.03, -0.72], add(top, [s * 0.24, 0.72, -0.72]), 0.025))],
   };
 })();
 function legPress({ wide = 0.17 }) {
@@ -567,7 +567,7 @@ function legPress({ wide = 0.17 }) {
     body: () => ({ hips, pelvis: { lean: -40 }, chest: { lean: -46 }, head: { lean: -30 } }),
     feet: t => sides(s => ({ at: add([s * wide, hips[1] + 0.06, hips[2]], rail, mix(0.83, 0.5, t)), toe: [s * 0.12, 0.7, -0.7], up: [0, -0.7, -0.7], knee: [s * mix(0.2, 0.5, t), 1, -0.6] })),
     hands: (t, T) => sides(s => ({ at: T.hips(s * 0.27, 0.02, 0.05), thumb: [0, 0.3, 1], elbow: [s, 0, -0.7] })),
-    things: (p, pose, t) => { const m = add(lerp(p.ankleL, p.ankleR, 0.5), rail, 0.1), plate = add(m, [0, 0.7, -0.7], 0.07); return [...G.pad([0, 0.335, 0.0], [0.42, 0.34, 0.08], [0, 0.96, -0.28], [0, 0.28, 0.96]), ...G.pad([0, 0.66, -0.47], [0.42, 0.86, 0.08], [0, 0.69, 0.72], [0, 0.72, -0.69]), ...G.pad(plate, [0.66, 0.5, 0.045], rail, [0, 0.7, -0.7]), ...[1, -1].flatMap(s => [...G.rod([s * 0.36, 0.2, 0.05], [s * 0.36, 1.35, 1.2], 0.024, { frame: true }), ...G.disc(add(plate, [s * 0.44, -0.02, 0.07]), [1, 0, 0], 0.2, 0.09, { rings: [0.2, 0.8, 0] }), ...G.rod([s * 0.36, 0.03, 1.2], [s * 0.36, 1.35, 1.2], 0.024, { frame: true }), ...G.rod([s * 0.36, 0.03, -0.75], [s * 0.36, 0.03, 1.2], 0.024, { frame: true }), ...G.handle(p[s > 0 ? 'gripL' : 'gripR'], [0, 0.3, 1])]), ...G.rod([-0.36, 0.03, 1.2], [0.36, 0.03, 1.2], 0.024, { frame: true }), ...G.rod([0, 0.03, -0.72], [0, 0.6, -0.55], 0.028)]; },
+    things: (p, pose, t) => { const m = add(lerp(p.ankleL, p.ankleR, 0.5), rail, 0.1), plate = add(m, [0, 0.7, -0.7], 0.07); return [...G.pad([0, 0.335, 0.0], [0.42, 0.34, 0.08], [0, 0.96, -0.28], [0, 0.28, 0.96]), ...G.pad([0, 0.66, -0.47], [0.42, 0.86, 0.08], [0, 0.69, 0.72], [0, 0.72, -0.69]), ...G.pad(plate, [0.66, 0.5, 0.045], rail, [0, 0.7, -0.7]), ...[1, -1].flatMap(s => [...G.rod([s * 0.36, 0.2, 0.05], [s * 0.36, 1.35, 1.2], 0.024, { frame: true }), ...G.disc(add(plate, [s * 0.44, -0.02, 0.07]), [1, 0, 0], 0.2, 0.09, { rings: [0.2, 0.8, 0], fill: 'plate' }), ...G.rod([s * 0.36, 0.03, 1.2], [s * 0.36, 1.35, 1.2], 0.024, { frame: true }), ...G.rod([s * 0.36, 0.03, -0.75], [s * 0.36, 0.03, 1.2], 0.024, { frame: true }), ...G.handle(p[s > 0 ? 'gripL' : 'gripR'], [0, 0.3, 1])]), ...G.rod([-0.36, 0.03, 1.2], [0.36, 0.03, 1.2], 0.024, { frame: true }), ...G.rod([0, 0.03, -0.72], [0, 0.6, -0.55], 0.028)]; },
   };
 }
 const legSeat = [0, 0.56, -0.12];
@@ -701,7 +701,7 @@ function seatedCalf({ gear }) {
     body: () => ({ hips: [0, 0.61, 0], pelvis: { lean: 4 }, chest: { lean: 10 }, head: { lean: 4 } }),
     feet: t => sides(s => ({ ...foot(t), at: add(foot(t).at, [s * 0.11, 0, 0]), knee: [0, 1, 0.5] })),
     hands: (t, T) => sides(s => { const k = foot(t).at; return gear === 'barbell' ? { at: [s * 0.3, k[1] + 0.535, k[2] - 0.12], thumb: over(s), elbow: [s, -0.5, -0.4] } : { at: [s * 0.14, k[1] + 0.61, k[2] + 0.06], thumb: over(s), elbow: [s, -0.6, 0] }; }),
-    things: (p, pose, t) => { const k = lerp(p.kneeL, p.kneeR, 0.5); return [...G.pad([0, 0.475, -0.02], [0.36, 0.36, 0.07]), ...G.legs([0, 0.44, -0.02]), ...G.rod([0, 0.025, -0.1], [0, 0.025, 0.6], 0.025), ...G.pad([0, step / 2, 0.56], [0.5, 0.2, step]), ...(gear === 'barbell' ? G.barbell(p, HALF) : [...G.rod([-0.24, k[1] + 0.11, k[2] - 0.05], [0.24, k[1] + 0.11, k[2] - 0.05], 0.05, { fill: 'pad' }), ...G.rod(p.gripL, p.gripR, 0.016), ...G.rod([0, k[1] + 0.12, k[2] - 0.03], [0, 0.42, 0.98], 0.026), ...G.rod(lerp(p.gripL, p.gripR, 0.5), [0, k[1] + 0.12, k[2] - 0.03], 0.018), ...G.disc([0, k[1] - 0.03, k[2] + 0.28], [1, 0, 0], 0.17, 0.1, { rings: [0.2, 0.8, 0] }), ...G.rod([0, 0.025, 0.98], [0, 0.42, 0.98], 0.028)])]; },
+    things: (p, pose, t) => { const k = lerp(p.kneeL, p.kneeR, 0.5); return [...G.pad([0, 0.475, -0.02], [0.36, 0.36, 0.07]), ...G.legs([0, 0.44, -0.02]), ...G.rod([0, 0.025, -0.1], [0, 0.025, 0.6], 0.025), ...G.pad([0, step / 2, 0.56], [0.5, 0.2, step]), ...(gear === 'barbell' ? G.barbell(p, HALF) : [...G.rod([-0.24, k[1] + 0.11, k[2] - 0.05], [0.24, k[1] + 0.11, k[2] - 0.05], 0.05, { fill: 'pad' }), ...G.rod(p.gripL, p.gripR, 0.016), ...G.rod([0, k[1] + 0.12, k[2] - 0.03], [0, 0.42, 0.98], 0.026), ...G.rod(lerp(p.gripL, p.gripR, 0.5), [0, k[1] + 0.12, k[2] - 0.03], 0.018), ...G.disc([0, k[1] - 0.03, k[2] + 0.28], [1, 0, 0], 0.17, 0.1, { rings: [0.2, 0.8, 0], fill: 'plate' }), ...G.rod([0, 0.025, 0.98], [0, 0.42, 0.98], 0.028)])]; },
   };
 }
 
@@ -939,9 +939,57 @@ export const MOTIONS = {
   'side-bend': sideBend,
 };
 
-/** The body and the equipment at one moment of a rep. */
-export function frameAt(motion, t, skeleton, phase = 0) {
+// ---------- Tempo ----------
+
+const ease = v => (1 - Math.cos(v * Math.PI)) / 2;
+/** Lifting starts with a push and slows down towards the end. */
+const drive = v => { const x = ease(v ** 0.82); return x + (1 - (1 - x) ** 2 - x) * 0.35; };
+
+/**
+ * Where in the movement a rep is at `phase` (0 to 1), from 0 at the start to 1 at the hardest point, and what
+ * happens there. The weight is let down slowly and lifted faster, and it settles after the lift.
+ */
+export function position(phase, { lowers = true, quick = false } = {}) {
+  if (quick) return phase < 0.45 ? { t: ease(phase / 0.45), doing: lowers ? 'lower' : 'lift' } : { t: ease(1 - (phase - 0.45) / 0.55), doing: lowers ? 'lift' : 'lower' };
+  const [down, up, turn] = [0.44, 0.27, 0.07], bounce = far => 0.02 * Math.exp(-far * 26) * Math.abs(Math.sin(far * 42));
+  if (lowers) {
+    if (phase < down) return { t: ease(phase / down), doing: 'lower' };
+    if (phase < down + turn) return { t: 1, doing: 'lower' };
+    if (phase < down + turn + up) return { t: 1 - drive((phase - down - turn) / up), doing: 'lift' };
+    return { t: bounce(phase - down - turn - up), doing: 'rest' };
+  }
+  if (phase < up) return { t: drive(phase / up), doing: 'lift' };
+  if (phase < up + turn * 1.6) return { t: 1 - bounce(phase - up), doing: 'hold' };
+  if (phase < up + turn * 1.6 + down) return { t: ease(1 - (phase - up - turn * 1.6) / down), doing: 'lower' };
+  return { t: 0, doing: 'rest' };
+}
+
+// ---------- Celebrating after a set ----------
+
+const beat = (t, n = 1) => (1 - Math.cos(t * n * Math.PI * 2)) / 2;
+export const CHEERS = {
+  /** Both arms up, biceps out, with a little squeeze. */
+  flex: {
+    view: [14, 6], lasts: 2600,
+    body: t => ({ hips: [0, TALL - 0.02 - 0.025 * beat(t, 2), 0], pelvis: { lean: -2, turn: 9 * sin(t * 360) }, chest: { lean: -6 - 3 * beat(t, 2), side: 5 * sin(t * 360) }, head: { lean: 4, turn: 22 * sin(t * 360) } }),
+    feet: () => sides(s => ({ at: [s * 0.2, ANKLE, 0], toe: [s * 0.35, 0, 1], knee: [s * 0.35, 0, 1] })),
+    hands: (t, T) => { const k = beat(t, 2); return sides(s => ({ at: T.chest(s * mix(0.4, 0.36, k), mix(0.24, 0.27, k), 0.05), thumb: T.chestWay([-s * 0.35, 0, 1]), elbow: T.chestWay([s, 0.12, 0]) })); },
+    things: () => [],
+  },
+  /** Jumps with both fists in the air. */
+  jump: {
+    view: [-16, 5], lasts: 1250,
+    body: t => { const up = Math.max(0, sin((t - 0.32) / 0.5 * 180)) * (t > 0.32 && t < 0.82 ? 1 : 0), dip = t < 0.32 ? beat(t / 0.32) : t > 0.82 ? beat((t - 0.82) / 0.18) * 0.8 : 0; return { hips: [0, TALL - 0.015 - 0.2 * dip + 0.27 * up, -0.06 * dip], pelvis: { lean: 16 * dip - 5 * up }, chest: { lean: 20 * dip - 9 * up }, head: { lean: -8 * dip } }; },
+    feet: (t, T) => { const up = Math.max(0, sin((t - 0.32) / 0.5 * 180)) * (t > 0.32 && t < 0.82 ? 1 : 0); return sides(s => ({ at: [s * (0.14 + 0.06 * up), ANKLE + 0.27 * up + (s > 0 ? 0.13 : 0.02) * up, (s > 0 ? -0.2 : -0.04) * up], toe: [s * 0.2, -0.75 * up, 1], up: [0, 1, 0.75 * up], knee: [s * 0.25, 0, 1] })); },
+    hands: (t, T) => { const high = t < 0.3 ? 1 - beat(t / 0.6) : t < 0.46 ? beat((t - 0.3) / 0.32) : 1; return sides(s => ({ at: add(lerp(T.chest(s * 0.3, -0.36, 0.16), T.chest(s * (s > 0 ? 0.3 : 0.36), s > 0 ? 0.6 : 0.52, 0.06), high), [s * 0.16, 0, 0.3], sin(high * 180)), thumb: [-s * 0.25, sin(high * 180), cos(high * 180)], elbow: [s, -0.2 * (1 - high), 0.2 - 0.5 * (1 - high)] })); },
+    things: () => [],
+  },
+};
+
+/** The body and the equipment at one moment of a rep. `breath`: 1 with full lungs. */
+export function frameAt(motion, t, skeleton, phase = 0, breath = 0) {
   const body = motion.body(t), T = skeleton.torso(body), pose = { ...body, hands: motion.hands(t, T, phase), feet: motion.feet(t, T) };
+  if (breath) pose.shrug = (pose.shrug ?? 0) + breath * 0.006;
   const solved = skeleton.solve(pose);
   return { ...solved, pose, things: motion.things(solved.points, pose, t, T) };
 }

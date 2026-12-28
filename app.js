@@ -1,5 +1,5 @@
 // Screens and navigation:
-// # (log), #new, #record, #set-<id>, #exercises, #exercise-<id>, #practise-<id>, #settings, #speed.
+// # (log), #new, #record, #done-<id>, #set-<id>, #exercises, #exercise-<id>, #practise-<id>, #settings, #speed.
 import { $ } from './dom.js';
 import { EXERCISES } from './library.js';
 import * as camera from './camera.js';
@@ -7,13 +7,16 @@ import * as record from './record.js';
 import * as coach from './coach.js';
 import * as speed from './speed.js';
 import * as review from './review.js';
-import { openLog } from './log.js';
+import { openLog, playLog } from './log.js';
 import { openBrowse } from './browse.js';
-import { openExercise, playExercise, stopExercise } from './exercise.js';
+import { openExercise, playExercise } from './exercise.js';
+import { stopFigure } from './player.js';
+import { COLOURS } from './colours.js';
+import * as done from './done.js';
 import { openSetup } from './setup.js';
 import { openSettings } from './prefs.js';
 
-const SCREENS = ['log', 'exercises', 'exercise', 'new', 'live', 'set', 'settings', 'problem'];
+const SCREENS = ['log', 'exercises', 'exercise', 'new', 'live', 'done', 'set', 'settings', 'problem'];
 const TABS = ['log', 'exercises'];
 
 /** How far down each screen was, so going back returns to the same place. */
@@ -32,13 +35,17 @@ function show(name, { keep = false } = {}) {
   shownHash = location.hash;
   scrollTo(0, keep ? scrolled[shownHash] ?? 0 : 0);
   watchTitle();
+  // The bar above the page takes the colour of the stage.
+  const colour = $(name).querySelector('.onstage') && COLOURS[$(name).dataset.colour];
+  themes.forEach((tag, i) => { tag.content = colour || plain[i]; });
 }
+const themes = [...document.querySelectorAll('meta[name=theme-color]')], plain = themes.map(tag => tag.content);
 
 /** The small title in the top bar appears once the big one has scrolled under it. */
 function watchTitle() {
   const page = $(screen), bar = page.querySelector('.nav'), title = page.querySelector('h1');
   if (!bar) return;
-  const edge = title && !bar.classList.contains('solid') ? title.offsetTop + title.offsetHeight - bar.offsetHeight - 6 : 4;
+  const edge = title && !bar.classList.contains('solid') ? title.getBoundingClientRect().bottom + scrollY - bar.offsetHeight - 6 : 4;
   bar.classList.toggle('scrolled', scrollY > edge);
 }
 addEventListener('scroll', watchTitle, { passive: true });
@@ -65,8 +72,8 @@ async function route() {
   coach.close();
   speed.close();
   review.close();
-  stopExercise();
-  const [, id] = hash.match(/^(?:set|exercise|practise)-(.+)$/) ?? [];
+  stopFigure();
+  const [, id] = hash.match(/^(?:set|done|exercise|practise)-(.+)$/) ?? [];
   document.title = NAMES[hash] ? `${NAMES[hash]}, Reps` : 'Reps';
   try {
     let found = true;
@@ -82,6 +89,9 @@ async function route() {
     } else if (hash.startsWith('practise-')) {
       showLive('coachControls');
       found = coach.open(id, showProblem);
+    } else if (hash.startsWith('done-')) {
+      found = await done.open(id);
+      if (mine === turn && found) { show('done'); done.celebrate(); }
     } else if (hash.startsWith('set-')) {
       found = await review.open(id);
       if (mine === turn && found) show('set');
@@ -96,7 +106,7 @@ async function route() {
       if (mine === turn) show('settings');
     } else {
       await openLog();
-      if (mine === turn) show('log', { keep: true });
+      if (mine === turn) { show('log', { keep: true }); playLog(); }
     }
     if (mine === turn && !found) location.replace('#');
   } catch (error) {

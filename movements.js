@@ -44,7 +44,7 @@ export const MOVEMENTS = {
     name: 'Lunge', signal: ['knee', 'high'], swing: 17, film: [80, 'hip'], needs: LEGS,
     checks: [
       { id: 'depth', label: 'Depth', cue: 'Go lower', at: 'hard', key: 'knee', max: 118 },
-      { id: 'chest', label: 'Upright', cue: 'Stay upright', at: 'always', key: 'lean', max: 30 },
+      { id: 'chest', label: 'Upright', cue: 'Stay upright', at: 'always', key: 'lean', max: 42 },
     ],
     avoid: [
       ['Steps that are too short', 'Step far enough that both knees can bend to a right angle.'],
@@ -296,6 +296,10 @@ export const MOVEMENTS = {
     avoid: [['Hips sagging', 'Squeeze your glutes and only go as far as you can hold it.'], ['Pulling back with your arms', 'Pull your ribs towards your hips to come back.']],
   },
 };
+
+/** Movements that begin by letting the weight down. The others begin by lifting it. */
+const LOWERING = new Set(['squat', 'legpress', 'lunge', 'hinge', 'press', 'pushup', 'dip', 'benchfly', 'pullover', 'overheadtriceps', 'skullcrusher', 'sidebend', 'rollout']);
+export const lowersFirst = movement => LOWERING.has(movement);
 
 const HEIGHT = { floor: 'on the floor', bench: 'at bench height', hip: 'at hip height', chest: 'at chest height' };
 

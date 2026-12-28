@@ -24,16 +24,14 @@
 <body>
 
 <main id="log" class="page tabbed">
-  <header class="nav"><span></span><b>Log</b><a href="#settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a7.6 7.6 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L14 2.5h-4l-.3 2.4a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.3 2.4h4l.3-2.4a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z"/></svg></a></header>
-  <h1>Log</h1>
+  <header class="nav onstage"><span></span><b>Log</b><a href="#settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a7.6 7.6 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L14 2.5h-4l-.3 2.4a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.3 2.4h4l.3-2.4a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z"/></svg></a></header>
+  <div id="hero" class="stage"><div><h1></h1><p id="heroText"></p></div><div id="heroMove" class="figure"></div></div>
   <section id="week" hidden>
-    <div id="weekBody"></div>
-    <dl id="weekNumbers"></dl>
+    <div id="weekBar"></div>
+    <div id="parts"></div>
   </section>
   <div id="empty" hidden>
-    <img src="img/barbell-dead-lifts-1.svg" class="art" alt="" width="190" height="200">
-    <h2>No sets yet</h2>
-    <p>Sets you record show up here, with the video, the count and your form.</p>
+    <p>Film a set and it shows up here, with the video, the count and your form.</p>
     <a class="button" href="#new">Record a set</a>
   </div>
   <div id="history"></div>
@@ -46,11 +44,8 @@
 </main>
 
 <main id="exercise" class="page" hidden>
-  <header class="nav"><button class="back" data-back="exercises"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Exercises</button><b></b><span></span></header>
-  <h1></h1>
-  <p id="exMuscles" class="under"></p>
-  <div id="exMove" hidden></div>
-  <p id="exHint" class="note" hidden>Drag to see it from another side.</p>
+  <header class="nav onstage"><button class="back" data-back="exercises"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Exercises</button><b></b><span></span></header>
+  <div class="stage"><h1></h1><p id="exMuscles"></p><div id="exMove" class="figure" hidden></div><p id="exHint" hidden>Drag to turn it around</p></div>
   <section><h2>How to do it</h2><div id="exArt"></div><ol id="exSteps" class="steps"></ol></section>
   <section><h2>Common mistakes</h2><dl id="exAvoid" class="mistakes"></dl></section>
   <section><h2>Muscles</h2><div id="exBody" class="bodies"></div><p id="exKey" class="key"></p></section>
@@ -60,17 +55,20 @@
 </main>
 
 <main id="new" class="page grouped" hidden>
-  <header class="nav solid"><button class="back text" data-back="">Cancel</button><b>New set</b><span></span></header>
-  <button id="newExercise" class="pickrow"></button>
-  <div id="recent" class="chips"></div>
-  <div class="group weight">
+  <header class="nav onstage solid"><button class="back text" data-back="">Cancel</button><b>New set</b><span></span></header>
+  <div class="stage">
+    <button id="newExercise" class="pickrow"></button>
     <div class="stepper">
       <button id="less" aria-label="Less weight"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <label><input id="weight" type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="0" aria-label="Weight"><span id="weightUnit"></span></label>
       <button id="more" aria-label="More weight"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
     </div>
     <p id="weightHint"></p>
+    <div id="loadPicture"></div>
+    <p id="loadWords"></p>
   </div>
+  <div id="recent" class="chips"></div>
+  <div class="rest" hidden></div>
   <div class="group">
     <div class="row"><span>Countdown</span><div id="timerChoice" class="segments" role="group" aria-label="Countdown in seconds"></div></div>
     <label class="row"><span>Record sound<small>Pauses your music while filming</small></span><input id="sound" type="checkbox" role="switch"></label>
@@ -90,15 +88,31 @@
     <button id="flip" aria-label="Switch camera"><svg viewBox="0 0 24 24"><path d="M4 8.5h3l1.5-2.5h7L17 8.5h3v11H4zM9.5 13a2.7 2.7 0 0 1 4.8-1.2M14.5 14a2.7 2.7 0 0 1-4.8 1.2M14.6 10v1.9h-1.9M9.4 17v-1.9h1.9"/></svg></button>
   </div>
   <p id="count" hidden></p>
+  <div id="rail" aria-hidden="true" hidden><i></i><b></b></div>
   <p id="countdown" aria-live="assertive" hidden></p>
   <div id="liveBottom">
     <ul id="checks"></ul>
     <p id="message" role="status"></p>
+    <div id="liveReps" class="repbar" aria-hidden="true" hidden></div>
     <div id="recordControls" class="controls"><button id="timer"></button><button id="shutter" aria-label="Start recording"><i></i></button><span></span></div>
     <div id="coachControls" class="controls"><button id="voice"></button><button id="finish" class="wide">Finish</button><span></span></div>
     <div id="speedControls" class="controls five"><button id="model">Fast</button><button id="processor">GPU</button><button id="record">Record</button><button id="results">Results</button></div>
   </div>
   <div id="loading"><p id="loadingText">Loading…</p><progress id="loadingBar" max="1" value="0"></progress></div>
+</main>
+
+<main id="done" class="page" hidden>
+  <header class="nav onstage"><button class="icon" data-back="" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><b></b><span></span></header>
+  <div class="stage">
+    <p id="doneCount" aria-hidden="true"></p>
+    <div id="doneMove" class="figure"></div>
+    <h1></h1>
+    <p id="doneWeight"></p>
+    <div id="doneReps" class="repbar" aria-hidden="true"></div>
+  </div>
+  <div class="rest" hidden></div>
+  <dl id="doneFacts"></dl>
+  <div class="actions"><button id="doneVideo" class="button plain">See video</button><button id="doneNext" class="button">Next set</button></div>
 </main>
 
 <main id="set" class="page grouped" hidden>
@@ -116,7 +130,7 @@
         <div class="row"><label for="setWeight">Weight</label><span class="amount"><input id="setWeight" type="text" inputmode="decimal" autocomplete="off" maxlength="6"><span id="setUnit" class="segments" role="group" aria-label="Unit"></span></span></div>
         <div class="row"><span id="repCount"></span><span class="pair"><button id="removeRep">Remove</button><button id="addRep">Add here</button></span></div>
       </div>
-      <div id="formResult" class="group" hidden></div>
+      <dl id="setFacts" class="group" hidden></dl>
       <div class="stack">
         <div id="making" hidden><p id="makingText"></p><progress id="makingBar" max="1" value="0"></progress></div>
         <button id="make" class="button">Make video</button>
@@ -132,7 +146,9 @@
   <header class="nav solid"><button class="back" data-back=""><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Log</button><b>Settings</b><span></span></header>
   <div class="group">
     <div class="row"><span>Weight unit</span><div id="settingsUnit" class="segments" role="group" aria-label="Weight unit"></div></div>
+    <div class="row"><span>Empty bar</span><div id="settingsBar" class="segments" role="group" aria-label="Weight of the empty bar"></div></div>
     <label class="row"><span>Speak out loud<small>Counts your reps and says what to fix</small></span><input id="settingsVoice" type="checkbox" role="switch"></label>
+    <label class="row"><span>Plate sound<small>A clank for every rep</small></span><input id="settingsClank" type="checkbox" role="switch"></label>
   </div>
   <div class="group">
     <div class="row"><span>Body tracking</span><div id="settingsModel" class="segments" role="group" aria-label="Body tracking"></div></div>
@@ -168,7 +184,7 @@
 
 <dialog id="confirm" class="alert"><h2 id="confirmTitle"></h2><p id="confirmText"></p><div><button id="confirmNo" autofocus>Cancel</button><button id="confirmYes" class="danger"></button></div></dialog>
 
-<dialog id="summary" class="sheet"><h2 id="summaryTitle"></h2><p id="summaryText"></p><ul id="summaryChecks"></ul><button id="again" class="button">Do another set</button><button id="copySummary" class="button plain">Copy details</button><button id="done" class="button plain">Done</button></dialog>
+<dialog id="summary" class="sheet"><h2 id="summaryTitle"></h2><p id="summaryText"></p><ul id="summaryChecks"></ul><button id="again" class="button">Do another set</button><button id="copySummary" class="button plain">Copy details</button><button id="summaryDone" class="button plain">Done</button></dialog>
 
 <dialog id="resultSheet" class="sheet"><h2 id="verdict"></h2><p id="verdictDetail"></p><pre id="report"></pre><button id="copy" class="button">Copy results</button><button class="button plain close">Close</button></dialog>
 

@@ -2,6 +2,8 @@
 import { $, arrow, make } from './dom.js';
 import { MUSCLES, exercise as find } from './library.js';
 import { MOVEMENTS, filming } from './movements.js';
+import { colourOf } from './colours.js';
+import { load } from './plates.js';
 import { thumb } from './art.js';
 import { pickExercise } from './browse.js';
 import { choices } from './dialog.js';
@@ -10,12 +12,18 @@ import { parseWeight, save, settings, stepWeight } from './settings.js';
 import { unlock } from './voice.js';
 import * as store from './store.js';
 
-let sets = [];
+let sets = [], shownWeight = 0;
 const last = () => sets.find(set => settings.exercise && find(set.exercise)?.id === find(settings.exercise)?.id);
 
 function showWeight() {
   const weight = parseWeight($('weight').value);
   const before = last();
+  const item = find(settings.exercise), { kind, svg, words } = load(item, weight ?? 0, settings.unit, { bar: settings.bar || undefined, before: shownWeight });
+  if (weight !== null) shownWeight = weight;
+  $('loadPicture').hidden = !svg;
+  if ($('loadPicture').innerHTML !== svg) $('loadPicture').innerHTML = svg;
+  $('loadPicture').dataset.kind = kind;
+  $('loadWords').textContent = words;
   $('weightUnit').textContent = settings.unit;
   $('weightHint').textContent = weight === null ? 'Enter a number from 0 to 999' : before ? `Last time: ${setText(before)}` : weight ? '' : 'Bodyweight';
   $('weightHint').classList.toggle('wrong', weight === null);
@@ -25,6 +33,7 @@ const putWeight = weight => { $('weight').value = weight ? String(weight) : ''; 
 
 function showExercise() {
   const item = find(settings.exercise);
+  $('new').dataset.colour = colourOf(item);
   $('newExercise').replaceChildren(thumb(item), make('span', {},
     make('b', { textContent: item?.name ?? 'Detect automatically' }),
     make('span', { textContent: item ? `${MUSCLES[item.muscle]}, ${item.gear.toLowerCase()}` : 'Tap to choose. The count is most reliable when you do.' })), arrow());
@@ -53,6 +62,7 @@ function choose(id) {
 export async function openSetup() {
   sets = await store.all();
   if (settings.exercise && !find(settings.exercise)) save({ exercise: '' });
+  shownWeight = 0;
   putWeight(last()?.weight ?? settings.weight);
   $('sound').checked = settings.sound;
   choices($('timerChoice'), [[3, '3'], [5, '5'], [10, '10']], settings.countdown, countdown => save({ countdown }));

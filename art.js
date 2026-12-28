@@ -1,6 +1,7 @@
 // Pictures: the drawings of each exercise, and the muscle map.
 import { BODY } from './body-map.js';
-import { MUSCLES } from './library.js';
+import { colourOf } from './colours.js';
+import { EXERCISES, MUSCLES } from './library.js';
 
 const SIDES = { front: '0 0 724 1448', back: '724 0 724 1448' };
 
@@ -20,15 +21,21 @@ export function drawing(exercise, step) {
   return image;
 }
 
+/** thumbs.webp holds the small pictures of all exercises in the order of library.js. Made by tools/draw-thumbs.mjs. */
+export const THUMB = { size: 168, across: 12 };
+const PLACE = new Map(EXERCISES.map((exercise, i) => [exercise.id, i]));
+
 /** A small picture for lists, or a plain body for no exercise at all. */
 export function thumb(exercise) {
   const box = document.createElement('span');
   box.className = 'thumb';
   if (exercise) {
-    const image = drawing(exercise, 2);
-    image.loading = 'lazy';
-    image.alt = '';
-    box.append(image);
+    box.dataset.colour = colourOf(exercise);
+    const i = PLACE.get(exercise.id), rows = Math.ceil(EXERCISES.length / THUMB.across);
+    const picture = document.createElement('i');
+    picture.style.backgroundSize = `${THUMB.across * 100}% ${rows * 100}%`;
+    picture.style.backgroundPosition = `${i % THUMB.across / (THUMB.across - 1) * 100}% ${Math.floor(i / THUMB.across) / (rows - 1) * 100}%`;
+    box.append(picture);
   } else {
     box.innerHTML = bodySvg('front', []);
   }

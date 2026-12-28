@@ -7,7 +7,7 @@ const read = name => fs.readFileSync(new URL(name, root), 'utf8');
 
 test('Everything the app loads is available offline', () => {
   const listed = new Set([...read('sw.js').match(/const FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(match => match[1]));
-  const code = fs.readdirSync(root).filter(name => /\.(js|css|html|png|bin|webmanifest)$/.test(name) && name !== 'sw.js');
+  const code = fs.readdirSync(root).filter(name => /\.(js|css|html|png|webp|bin|webmanifest)$/.test(name) && name !== 'sw.js');
   for (const name of code) assert.ok(listed.has(name), `${name} is missing from sw.js`);
   for (const name of listed) assert.ok(name === './' || fs.existsSync(new URL(name, root)), `${name} doesn't exist`);
   for (const name of code.filter(name => name.endsWith('.js'))) for (const [, path] of read(name).matchAll(/from '\.\/([^']+)'/g)) assert.ok(listed.has(path), `${path}, used by ${name}`);
@@ -27,4 +27,8 @@ test('The page only talks to itself', () => {
 test('Every element the code looks up exists', () => {
   const html = read('index.html');
   for (const name of fs.readdirSync(root).filter(name => name.endsWith('.js'))) for (const [, id] of read(name).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), `${id} in ${name}`);
+});
+test('No two elements share a name', () => {
+  const ids = [...read('index.html').matchAll(/ id="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
 });

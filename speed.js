@@ -2,9 +2,10 @@
 import * as camera from './camera.js';
 import { $ } from './dom.js';
 import { JOINTS, jointAngle } from './body.js';
+import { BodyArt } from './bodyart.js';
 
 const { canvas, ctx, settings } = camera;
-const P = JOINTS;
+const P = JOINTS, art = new BodyArt(ctx);
 const KEY_POINTS = Object.entries(P).filter(([name]) => !/ear|heel|toe/.test(name)).map(([, index]) => index);
 const ANGLES = [
   [P.shoulderL, P.elbowL, P.wristL], [P.shoulderR, P.elbowR, P.wristR],
@@ -25,7 +26,7 @@ function onFrame({ points, world, now, cost }) {
   count(now, cost, seen.length);
   if (points) {
     const visible = i => points[i].visibility >= VISIBLE;
-    camera.drawBody(points, {
+    art.draw(points, now, {
       labels: ANGLES.filter(joints => joints.every(visible))
         .map(([a, b, c]) => [b, `${Math.round(jointAngle(world[a], world[b], world[c]))}°`]),
     });

@@ -8,6 +8,8 @@ import { drawOverlay, title } from './overlay.js';
 import { addRep, defaultTrim, moveTrim, removeRep } from './edit.js';
 import { canExport, fileName, makeVideo } from './export.js';
 import { count, parseWeight } from './settings.js';
+import { facts, showFacts } from './done.js';
+import { pace } from './record.js';
 import { choices, confirm } from './dialog.js';
 import * as store from './store.js';
 
@@ -68,17 +70,9 @@ function showTimeline() {
   }));
 }
 
-function showForm() {
-  const judged = set.reps.filter(rep => rep.good !== undefined && !rep.manual);
-  const box = $('formResult');
-  box.hidden = !judged.length;
-  if (!judged.length) return;
-  const good = judged.filter(rep => rep.good).length;
-  const cues = {};
-  for (const { cue } of judged) if (cue) cues[cue] = (cues[cue] ?? 0) + 1;
-  const [worst] = Object.entries(cues).sort((a, b) => b[1] - a[1]);
-  box.replaceChildren(element('b', { textContent: good === judged.length ? 'Good form on every rep' : `Good form on ${good} of ${judged.length} reps` }),
-    ...(worst ? [element('p', { textContent: `Next time: ${worst[0][0].toLowerCase()}${worst[0].slice(1)}.` })] : []));
+async function showForm() {
+  const mine = visit, all = await store.all();
+  if (mine === visit && set) showFacts($('setFacts'), facts(set, all));
 }
 
 /** Until the exercise is confirmed, offers the likely ones: a curl could be any of twenty exercises. */
@@ -208,7 +202,7 @@ function setExercise(id) {
     change({ exercise: id, movement: item.movement, chosen: true });
     return void showAsk();
   }
-  const reps = recount(source.frames, item.movement, item).reps.map(rep => ({ start: rep.start / 1000, hard: rep.hard / 1000, end: Math.min(rep.end / 1000, set.duration), good: rep.good, cue: rep.cue }));
+  const reps = recount(source.frames, item.movement, item).reps.map(rep => ({ start: rep.start / 1000, hard: rep.hard / 1000, end: Math.min(rep.end / 1000, set.duration), good: rep.good, cue: rep.cue, ...pace(rep) }));
   // If nothing fits this exercise, the reps already there are the better guess.
   if (!reps.length && set.reps.length) {
     notice('No reps found for this exercise, so your count was kept.');

@@ -180,3 +180,78 @@ test('Counter: twitches, half-finished reps and long pauses are ignored', () => 
   hold(90, 20_000); hold(170, 800);
   assert.equal(counter.reps.length, 1, 'sitting down between sets is not a rep');
 });
+
+// ---------- Found by filming real people ----------
+
+const seen = (id, d, extra = {}) => ({ ...measure(...points(POSES[id](d), { angle: MOVEMENTS[id].film[0], noise: 0.01 })), ...extra });
+
+test('Picking up the weight before a set is not a rep', () => {
+  for (const [id, lean] of [['squat', 74], ['curl', 80], ['overhead', 78]]) {
+    const tracker = new SetTracker(id);
+    let time = 0;
+    const put = m => tracker.update(m, time += 66);
+    for (let i = 0; i < 12; i++) put(seen(id, 0));
+    // Bends down and comes back up, with the same joints moving as in a rep.
+    for (let i = 0; i <= 30; i++) { const d = wave(i / 30), m = seen(id, d * 0.7); put({ ...m, lean: m.lean + (lean - m.lean) * Math.min(1, d * 2.2) }); }
+    for (let i = 0; i < 8; i++) put(seen(id, 0));
+    for (let r = 0; r < 4; r++) { for (let i = 0; i <= 32; i++) put(seen(id, wave(i / 32))); for (let i = 0; i < 6; i++) put(seen(id, 0)); }
+    assert.equal(tracker.result().reps.length, 4, id);
+  }
+});
+
+test('A first rep that looks nothing like the others is taken back, one that is only shallow is not', () => {
+  const run = (first, look) => {
+    const tracker = new SetTracker('pushup');
+    let time = 0;
+    const put = m => tracker.update(m, time += 66);
+    for (let i = 0; i < 12; i++) put(seen('pushup', 0));
+    for (let i = 0; i <= 30; i++) { const m = seen('pushup', wave(i / 30) * first), far = wave(i / 30); put({ ...m, hip: m.hip + (look.hip ?? 0) * far, knee: m.knee + (look.knee ?? 0) * far, arm: m.arm + (look.arm ?? 0) * far }); }
+    for (let i = 0; i < 6; i++) put(seen('pushup', 0));
+    for (let r = 0; r < 3; r++) { for (let i = 0; i <= 32; i++) put(seen('pushup', wave(i / 32))); for (let i = 0; i < 6; i++) put(seen('pushup', 0)); }
+    return tracker.result().reps.length;
+  };
+  assert.equal(run(1, { hip: -80, knee: -70, arm: 40 }), 3, 'getting down on the floor');
+  assert.equal(run(0.65, {}), 4, 'a shallow push-up still counts');
+});
+
+test('Somebody walking past doesn’t change the count', () => {
+  const tracker = new SetTracker('squat');
+  let time = 0, frame = 0;
+  // Every now and then the library follows someone else for half a second, off to the side.
+  const put = m => { frame++; tracker.update(frame % 50 < 8 && frame > 50 ? { ...seen('squat', 0), hipX: m.hipX + 0.9, hipY: m.hipY, knee: 60 + frame % 8 * 14 } : m, time += 66); };
+  for (let i = 0; i < 14; i++) put(seen('squat', 0));
+  for (let r = 0; r < 6; r++) { for (let i = 0; i <= 34; i++) put(seen('squat', wave(i / 34))); for (let i = 0; i < 6; i++) put(seen('squat', 0)); }
+  assert.equal(tracker.result().reps.length, 6);
+});
+
+test('Reps that never go all the way back still count', () => {
+  const counter = new Counter({ rest: 'high', swing: 28 });
+  let time = 0;
+  const put = value => counter.update(value, time += 66);
+  for (let i = 0; i < 12; i++) put(165);
+  for (let r = 0; r < 5; r++) { for (let i = 0; i <= 12; i++) put((r ? 138 : 165) - (r ? 38 : 65) * i / 12); for (let i = 0; i <= 12; i++) put(100 + 38 * i / 12); }
+  for (let i = 0; i <= 10; i++) put(138 + 27 * i / 10);
+  assert.equal(counter.reps.length, 5);
+});
+
+test('A stop halfway up a heavy rep doesn’t count twice', () => {
+  const counter = new Counter({ rest: 'high', swing: 15 });
+  let time = 0;
+  const put = value => counter.update(value, time += 66);
+  for (let i = 0; i < 12; i++) put(170);
+  for (let r = 0; r < 4; r++) {
+    for (let i = 0; i <= 14; i++) put(170 - 100 * i / 14);
+    for (let i = 0; i <= 8; i++) put(70 + 55 * i / 8);
+    for (let i = 0; i < 12; i++) put(125 - 5 * Math.sin(i / 11 * Math.PI)); // the sticking point, sinking a little
+    for (let i = 0; i <= 8; i++) put(125 + 45 * i / 8);
+    for (let i = 0; i < 6; i++) put(170);
+  }
+  assert.equal(counter.reps.length, 4);
+});
+
+test('A body that is half out of the picture isn’t measured', () => {
+  const [world, visibility, picture] = points(POSES.squat(0.5), { angle: 45 });
+  const hidden = [...visibility];
+  hidden[11] = hidden[12] = 0.1;
+  assert.equal(measure(world, hidden, picture).lean, null);
+});

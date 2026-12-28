@@ -20,12 +20,15 @@ It gives general guidance and doesn't replace a coach or medical advice.
 | `templates.js` | What each movement looks like. Made by `node tests/make-templates.mjs` |
 | `overlay.js`, `export.js` | The video graphics, and rendering them into the video |
 | `motions.js`, `gear.js` | How the figure moves in every exercise, and the equipment |
+| `colours.js`, `plates.js`, `repbar.js` | One colour per part of the body, the weight as plates on a bar, and a plate for every rep |
+| `bodyart.js` | What is drawn over the camera: the body, the path of the weight, a burst for every rep |
+| `insights.js`, `done.js`, `rest.js` | Effort, tempo, records and streaks, the screen after a set, and the rest timer |
 | `pose.js`, `figure.js`, `player.js` | The figure's skeleton, drawing it in ink with WebGL, and playing it. Body: `figure.bin` and `muscles.png`, made by `tools/build-figure.mjs` |
 | `log.js`, `browse.js`, `exercise.js`, `setup.js`, `record.js`, `review.js`, `coach.js`, `prefs.js`, `speed.js` | The screens |
 | `camera.js`, `store.js`, `settings.js`, `voice.js` | Camera and tracking, saved sets, preferences, sound |
 | `sw.js` | Offline use. **Raise `VERSION` with every release** |
 
-A new exercise also needs a motion in `motions.js`, and drawings from `tools/draw-exercises.mjs`. The rest works if its movement exists. A new movement needs an entry in `movements.js`, a pose in
+A new exercise also needs a motion in `motions.js`, drawings from `tools/draw-exercises.mjs`, and `thumbs.webp` made again with `tools/draw-thumbs.mjs`. The rest works if its movement exists. A new movement needs an entry in `movements.js`, a pose in
 `tests/mannequin.mjs` and a recording in `tests/fixtures/`.
 
 Tests: `node --test tests/*.test.mjs`. They use a posable 3D person and recordings of the real tracking library watching it.

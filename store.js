@@ -37,15 +37,22 @@ const unpack = value => value?.packed ? new Blob([value.packed], { type: value.t
 
 /** `set` is everything about a set; `video` is { blob, frames }: the recording and the body measurements. */
 export async function add(set, video) {
-  const write = (thumb, blob) => run(['sets', 'videos'], 'readwrite', (sets, videos) => {
-    sets.put({ ...set, thumb });
-    videos.put({ id: set.id, ...video, blob });
-  });
+  // The video goes first and on its own. When Safari refuses a file (in a private tab), a step that also stores
+  // something else never ends, and everything after it waits forever.
+  const write = blob => run(['videos'], 'readwrite', videos => videos.put({ id: set.id, ...video, blob }));
+  let { thumb } = set;
   try {
-    await write(set.thumb, video.blob);
+    await write(video.blob);
   } catch (error) {
     if (/out of space/.test(error.message)) throw error;
-    await write(await pack(set.thumb), await pack(video.blob));
+    await write(await pack(video.blob));
+    thumb = await pack(thumb);
+  }
+  try {
+    await run(['sets'], 'readwrite', sets => sets.put({ ...set, thumb }));
+  } catch (error) {
+    await run(['videos'], 'readwrite', videos => videos.delete(set.id)).catch(() => {});
+    throw error;
   }
 }
 export async function update(set) {

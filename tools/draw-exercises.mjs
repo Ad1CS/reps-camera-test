@@ -36,7 +36,7 @@ for (const { id } of list) {
     const figure = new Figure(canvas, body), camera = fit(MOTIONS[id], body.skeleton, 1);
     figure.setMuscles([]);
     // Ink on white, without any grey.
-    const colours = { ink: [0, 0, 0], paper: white, cloth: white, metal: white, pad: white, red: white, pink: white };
+    const colours = { ink: [0, 0, 0], paper: white, cloth: white, metal: white, pad: white, red: white, pink: white, plate: white, dumbbell: white, kettlebell: white };
     const made = [0, 1].map(t => {
       const frame = frameAt(MOTIONS[id], t, body.skeleton);
       figure.draw(frame, frame.things, camera, colours, 9);

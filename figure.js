@@ -163,8 +163,8 @@ export function readBody(data) {
   return { header, skeleton: new Skeleton(header), points: new Uint8Array(data, start, header.points * 28), corners: new Uint8Array(data, start + header.points * 28, header.corners * 2) };
 }
 
-export const LIGHT = { ink: [0.09, 0.09, 0.1], paper: [1, 1, 1], cloth: [0.93, 0.93, 0.945], metal: [0.86, 0.86, 0.885], pad: [0.95, 0.95, 0.96], red: [0.91, 0.27, 0.21], pink: [0.965, 0.72, 0.69] };
-export const DARK = { ink: [0.93, 0.93, 0.95], paper: [0, 0, 0], cloth: [0.15, 0.15, 0.165], metal: [0.27, 0.27, 0.295], pad: [0.12, 0.12, 0.13], red: [0.86, 0.24, 0.19], pink: [0.42, 0.15, 0.13] };
+export const LIGHT = { ink: [0.09, 0.09, 0.1], paper: [1, 1, 1], cloth: [0.93, 0.93, 0.945], metal: [0.86, 0.86, 0.885], pad: [0.95, 0.95, 0.96], red: [0.91, 0.27, 0.21], pink: [0.965, 0.72, 0.69], plate: [0.86, 0.86, 0.885], dumbbell: [0.86, 0.86, 0.885], kettlebell: [0.86, 0.86, 0.885] };
+export const DARK = { ink: [0.93, 0.93, 0.95], paper: [0, 0, 0], cloth: [0.15, 0.15, 0.165], metal: [0.27, 0.27, 0.295], pad: [0.12, 0.12, 0.13], red: [0.86, 0.24, 0.19], pink: [0.42, 0.15, 0.13], plate: [0.27, 0.27, 0.295], dumbbell: [0.27, 0.27, 0.295], kettlebell: [0.27, 0.27, 0.295] };
 
 export class Figure {
   /** @throws if the browser can't draw it */

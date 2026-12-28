@@ -7,24 +7,21 @@ import { heaviest } from './edit.js';
 import { dayName, setText } from './log.js';
 import { save } from './settings.js';
 import { unlock } from './voice.js';
-import { Player } from './player.js';
+import { colourOf } from './colours.js';
+import { figure } from './player.js';
 import * as store from './store.js';
 
-let current = null, shownFor = null, player = null;
+let current = null;
 
 const turnedBefore = () => { try { return localStorage.getItem('reps-turned') === 'yes'; } catch { return false; } };
 
 /** Starts the animation. Called once the page is visible, because the figure needs to know its size. */
 export function playExercise() {
-  if (!player) {
-    player = new Player($('exMove'), works => { $('exMove').classList.toggle('ready', works); $('exMove').hidden = !works; $('exHint').hidden = !works || turnedBefore(); });
-    $('exMove').addEventListener('turned', () => { $('exHint').hidden = true; try { localStorage.setItem('reps-turned', 'yes'); } catch { /* shown again next time */ } });
-  }
   $('exMove').hidden = false;
   $('exMove').classList.remove('ready');
-  if (shownFor) player.show(shownFor);
+  figure().exercise($('exMove'), current, works => { $('exMove').classList.toggle('ready', works); $('exMove').hidden = !works; $('exHint').hidden = !works || turnedBefore(); });
 }
-export const stopExercise = () => player?.stop();
+$('exMove').addEventListener('turned', () => { $('exHint').hidden = true; try { localStorage.setItem('reps-turned', 'yes'); } catch { /* shown again next time */ } });
 
 /** @returns false if there is no such exercise */
 export async function openExercise(id) {
@@ -32,6 +29,7 @@ export async function openExercise(id) {
   if (!item) return false;
   const movement = MOVEMENTS[item.movement];
   const page = $('exercise');
+  page.dataset.colour = colourOf(item);
   page.querySelector('h1').textContent = page.querySelector('.nav > b').textContent = item.name;
   const [main, ...others] = muscleNames(item);
   $('exMuscles').textContent = `${main}, ${item.gear.toLowerCase()}`;
@@ -43,7 +41,6 @@ export async function openExercise(id) {
   $('exFilm').textContent = filming(item.movement);
   $('exFaint').hidden = !movement.faint;
 
-  shownFor = item;
   const sets = (await store.all()).filter(set => find(set.exercise)?.id === item.id);
   $('exHistory').hidden = !sets.length;
   if (sets.length) {

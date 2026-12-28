@@ -30,7 +30,7 @@ export function pulley(at, { top = 2.25 } = {}) {
   return [...rod(foot, [foot[0], top, foot[2]], 0.035, { frame: true }), ...disc(at, cross(out, [0, 1, 0]), 0.045, 0.03)];
 }
 
-const PLATE = { rings: [0.2, 0.8, 0] };
+const PLATE = { rings: [0.2, 0.8, 0], fill: 'plate' };
 /** A barbell through both hands. */
 export function barbell(p, { load = 0.215, reach = 0.98, between = null } = {}) {
   const [a, b] = between ?? [p.gripL, p.gripR], axis = norm(sub(a, b)), middle = lerp(a, b, 0.5), at = k => add(middle, axis, k);
@@ -43,14 +43,14 @@ export function barbell(p, { load = 0.215, reach = 0.98, between = null } = {}) 
 export const ezBar = p => barbell(p, { load: 0.15, reach: 0.62 });
 export function dumbbell(at, axis, size = 1) {
   const a = norm(axis), things = rod(add(at, a, -0.09), add(at, a, 0.09), 0.015);
-  for (const s of [1, -1]) things.push(...disc(add(at, a, s * 0.108 * size), a, 0.062 * size, 0.06 * size, { rings: [0.35, 0, 0] }));
+  for (const s of [1, -1]) things.push(...disc(add(at, a, s * 0.108 * size), a, 0.062 * size, 0.06 * size, { rings: [0.35, 0, 0], fill: 'dumbbell' }));
   return things;
 }
 export const dumbbells = (p, pose) => ['L', 'R'].filter(s => !pose.hands[s].open && !pose.hands[s].empty).flatMap(s => dumbbell(p['grip' + s], pose.hands[s].thumb));
 /** Hangs from its handle, which points along `axis`. `down` is where the weight is. */
 export function kettlebell(at, axis, down) {
   const y = scale(norm(down), -1), x = norm(axis), z = cross(x, y);
-  return [{ shape: 'hoop', size: 0.2, part: 0.72, model: model(scale(x, 0.072), scale(y, 0.085), scale(z, 0.072), add(at, y, -0.082)) }, ...ball(add(at, y, -0.225), 0.1)];
+  return [{ shape: 'hoop', size: 0.2, part: 0.72, model: model(scale(x, 0.072), scale(y, 0.085), scale(z, 0.072), add(at, y, -0.082)), fill: 'kettlebell' }, ...ball(add(at, y, -0.225), 0.1, { fill: 'kettlebell' })];
 }
 /** The straight, V-shaped or rope handles of a cable machine. */
 export const straightBar = (p, half = 0.3) => { const axis = norm(sub(p.gripL, p.gripR)), middle = lerp(p.gripL, p.gripR, 0.5); return rod(add(middle, axis, -half), add(middle, axis, half), 0.014); };

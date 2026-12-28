@@ -4,13 +4,29 @@ import { Counter } from './counter.js';
 import { MOVEMENTS } from './movements.js';
 import { TEMPLATES } from './templates.js';
 
+const LOST_MS = 1200; // after this long out of sight, whoever is there now is the one to follow
 const FAULT_MS = 250; // a problem has to last this long to be real
 const SCALE_MS = 1500;
+
+/** What a rep looks like at its hardest point, to notice the ones that don't belong to the set. */
+const LOOK = [['lean', 18], ['hip', 26], ['knee', 26], ['elbow', 26], ['arm', 26], ['reach', 0.16]];
+const middle = values => { const sorted = [...values].sort((a, b) => a - b); return sorted[sorted.length >> 1]; };
+
+/** How upright or flat the body can be in each movement, from the templates, with room for real people. */
+const POSTURE = {};
+for (const [movement, ...template] of TEMPLATES) {
+  const [low, high] = [template[8], template[9]];
+  if (low === null) continue;
+  const range = POSTURE[movement] ??= [low - 30, high + 30];
+  range[0] = Math.min(range[0], low - 30);
+  range[1] = Math.max(range[1], high + 30);
+}
 
 /** Follows one movement. `sided`: arms or legs work one at a time, so each side is counted on its own. */
 export class Follower {
   constructor(movement, { sided = false, startsFar = false } = {}) {
     this.movement = MOVEMENTS[movement];
+    this.posture = POSTURE[movement] ?? [-Infinity, Infinity];
     const { signal: [key, rest], swing } = this.movement;
     this.key = key;
     this.sided = sided && ['elbow', 'knee', 'arm', 'hip', 'reach', 'wristRise'].includes(key);
@@ -46,6 +62,7 @@ export class Follower {
     for (const [key, counter] of this.counters) {
       const rep = counter.update(m ? this.#value(key, m, time) : null, time, !!m && this.ready(m));
       if (!rep) continue;
+      if (!this.#fits(rep)) { counter.remove(rep); continue; }
       // Both arms moving together count once.
       const twin = this.reps.at(-1);
       if (this.sided && twin && twin.side !== key && Math.min(rep.end, twin.end) - Math.max(rep.start, twin.start) > (rep.end - rep.start) * 0.5) continue;
@@ -53,6 +70,7 @@ export class Follower {
       this.#judge(rep);
       this.reps.push(rep);
       finished = rep;
+      this.#dropStrangers();
     }
     const moving = this.counters.find(([, counter]) => counter.phase === 'moving')?.[1];
     if (!moving) this.faultSince = {};
@@ -62,6 +80,37 @@ export class Follower {
       faults: moving && m ? this.#faults(m, moving.rep.start, time) : [],
       rep: finished,
     };
+  }
+
+  /** Picking the weight up from the floor bends the knees too, but nobody squats lying down. */
+  #fits(rep) {
+    const leans = this.frames.filter(frame => frame.time >= rep.start && frame.time <= rep.end && frame.m.lean !== null).map(frame => frame.m.lean);
+    if (leans.length < 3) return true;
+    const lean = middle(leans);
+    return lean >= this.posture[0] && lean <= this.posture[1];
+  }
+
+  /**
+   * Getting into position and putting the weight away can look like a rep. Once there are enough real ones to
+   * compare with, the first or last that looks nothing like the others is taken back.
+   */
+  #dropStrangers() {
+    if (this.reps.length < 3) return;
+    const usual = middle(this.reps.map(rep => rep.range));
+    const looks = this.reps.map(rep => [...LOOK.map(([key, step]) => rep.look[key] === null || rep.look[key] === undefined ? null : rep.look[key] / step), Math.log2(rep.range / usual) * 1.5]);
+    const centre = looks[0].map((_, i) => { const values = looks.map(look => look[i]).filter(value => value !== null); return values.length ? middle(values) : null; });
+    const away = looks.map(look => {
+      const parts = look.map((value, i) => value === null || centre[i] === null ? null : value - centre[i]).filter(value => value !== null);
+      return Math.sqrt(parts.reduce((sum, part) => sum + part ** 2, 0) / parts.length);
+    });
+    const typical = middle(away);
+    for (const index of [0, this.reps.length - 1]) {
+      if (this.reps.length < 3 || away[index] < Math.max(1.25, typical * 3.5)) continue;
+      const [rep] = this.reps.splice(index, 1);
+      for (const [, counter] of this.counters) counter.remove(rep);
+      this.dropped = (this.dropped ?? 0) + 1;
+      return;
+    }
   }
 
   #at(time) {
@@ -88,6 +137,7 @@ export class Follower {
   #judge(rep) {
     const start = this.#at(rep.start), hardest = this.#at(rep.hard);
     const during = this.frames.filter(frame => frame.time >= rep.start && frame.time <= rep.end);
+    rep.look = Object.fromEntries(LOOK.map(([key]) => [key, hardest[key]]));
     rep.results = {};
     for (const check of this.movement.checks) {
       let good = null;
@@ -155,12 +205,17 @@ export function describe(frames) {
 function distance(a, b) {
   let sum = 0, weight = 0;
   for (let i = 0; i < FEATURES.length; i++) {
-    const step = FEATURES[i][1], [lowA, highA, lowB, highB] = [a[2 * i], a[2 * i + 1], b[2 * i], b[2 * i + 1]];
+    const [key, step] = FEATURES[i], [lowA, highA, lowB, highB] = [a[2 * i], a[2 * i + 1], b[2 * i], b[2 * i + 1]];
     // Seeing something in one and not in the other says a little about the camera angle, nothing about the movement.
     if (lowA === null || lowB === null) { sum += 0.5; weight += 0.5; continue; }
-    const clip = value => Math.min(Math.abs(value) / step, 3) ** 2;
+    // Lying down, bent over or standing is the clearest difference there is.
+    const most = key === 'lean' ? 4 : 3, clip = value => Math.min(Math.abs(value) / step, most) ** 2;
+    // People go further than the test person the templates were made with. More of the same movement is still
+    // the same movement.
+    const more = highB - lowB > step * 0.7 ? 0.7 : 1;
     // How much something moves matters more than exactly where it is.
-    sum += clip(lowA - lowB) * 0.5 + clip(highA - highB) * 0.5 + clip((highA - lowA) - (highB - lowB)) * 1.2;
+    sum += clip(lowA - lowB) * (lowA < lowB ? more : 1) * 0.5 + clip(highA - highB) * (highA > highB ? more : 1) * 0.5
+      + clip((highA - lowA) - (highB - lowB)) * (highA - lowA > highB - lowB ? more : 1) * 1.2;
     weight += 2.2;
   }
   return Math.sqrt(sum / weight);
@@ -176,8 +231,9 @@ export function classify(frames) {
   return Object.entries(best).map(([movement, fit]) => ({ movement, fit })).sort((a, b) => b.fit - a.fit);
 }
 
-const SURE = 0.6, MARGIN = 0.07;
-const CLEAR = 0.4, CLEAR_MARGIN = 0.2; // a weaker match is fine if nothing else comes close
+const SURE = 0.6, LIKELY = 0.4;
+/** How far ahead of the rest a match has to be: the weaker it is, the further. Tuned on films of real people. */
+const leadFor = fit => Math.max(0.05, (0.75 - fit) * 0.5);
 
 /** Follows a set live. Give it a movement, or null to recognise it. */
 export class SetTracker {
@@ -196,7 +252,7 @@ export class SetTracker {
   /** @param measured from body.js, or null when nobody is seen */
   update(measured, time) {
     this.raw.push([time, measured]);
-    const m = this.smoother.update(measured, time);
+    const m = this.smoother.update(this.#same(measured, time), time);
     if (m) this.seen.push({ m, time });
     const states = {};
     let rep = null, justFound = false;
@@ -216,6 +272,19 @@ export class SetTracker {
       }
     }
     return { movement: this.movement, count: this.follower?.reps.length ?? 0, state: this.movement ? states[this.movement] : null, measured: m, rep, justFound };
+  }
+
+  /** In a busy gym the library sometimes jumps to somebody walking past. Those frames are treated as "not seen". */
+  #same(m, time) {
+    if (!m || m.torso === null || !Number.isFinite(m.hipX)) return m;
+    const { was } = this, now = { x: m.hipX, y: m.hipY, size: m.torso, time };
+    if (was && time - was.time < LOST_MS) {
+      const scale = Math.max(was.size, 0.03), far = Math.hypot(now.x - was.x, now.y - was.y) / scale, seconds = Math.max((time - was.time) / 1000, 0.05);
+      // Nobody moves their hips by more than about six torso lengths a second.
+      if (far > 0.55 + seconds * 6) return null;
+    }
+    this.was = { ...now, size: was ? was.size + (now.size - was.size) * 0.2 : now.size };
+    return m;
   }
 
   #vote(id, rep) {
@@ -244,7 +313,7 @@ export class SetTracker {
     if (first !== list[0]) { list.splice(list.indexOf(first), 1); list.unshift(first); }
     const next = list.find(item => item !== first && (!rivals.includes(item) || Math.abs(item.began - first.began) < 250));
     const lead = next ? first.fit - next.fit : 1;
-    first.sure = (first.fit >= SURE && lead >= MARGIN) || (first.fit >= CLEAR && lead >= CLEAR_MARGIN);
+    first.sure = first.fit >= LIKELY && lead >= leadFor(first.fit);
     return list;
   }
 

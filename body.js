@@ -77,11 +77,12 @@ export function measure(world, visibility, picture = null, shape = 1) {
   result.split = feet === null ? null : Math.abs(step[0] * across[2] - step[2] * across[0]) / (Math.hypot(across[0], across[2]) || 1);
 
   const shoulders = mid(at('shoulder', 'L'), at('shoulder', 'R')), hips = mid(at('hip', 'L'), at('hip', 'R'));
-  /** 0 standing tall, 90 lying flat. */
-  result.lean = between(sub(shoulders, hips), [0, -1, 0]);
+  /** 0 standing tall, 90 lying flat. The library makes up points it can't see, so half a body isn't enough. */
+  const either = name => seen(name, 'L') || seen(name, 'R');
+  result.lean = either('shoulder') && either('hip') ? between(sub(shoulders, hips), [0, -1, 0]) : null;
   // Small movements like calf raises and shrugs hardly change any angle, but the body visibly rises in the picture.
   // These are heights in the picture; `torso` is the scale to judge them by (see Follower).
-  result.torso = result.hipY = result.kneeY = result.wristY = result.wristYL = result.wristYR = null;
+  result.torso = result.hipX = result.hipY = result.kneeY = result.wristY = result.wristYL = result.wristYR = null;
   if (picture) {
     const spot = name => {
       const sides = ['L', 'R'].filter(side => seen(name, side)).map(side => picture[J[name + side]]);
@@ -89,6 +90,7 @@ export function measure(world, visibility, picture = null, shape = 1) {
     };
     const shoulder = spot('shoulder'), hip = spot('hip');
     if (shoulder && hip) result.torso = Math.hypot((shoulder.x - hip.x) * shape, shoulder.y - hip.y);
+    result.hipX = hip ? hip.x * shape : null;
     result.hipY = hip?.y ?? null;
     result.kneeY = spot('knee')?.y ?? null;
     both('wristY', side => seen('wrist', side) ? picture[J['wrist' + side]].y : null);

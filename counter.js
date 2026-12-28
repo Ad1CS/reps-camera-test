@@ -10,6 +10,28 @@ const SHORTEST_MS = 350;
 const LONGEST_MS = 15_000;
 const HOLD_MS = 400;
 
+/**
+ * Seconds for the way there and the way back, from the middle part of each, where neither a pause nor the slow
+ * turn at the end counts. The way back ends early because a rep is counted before it's completely over.
+ */
+function timing({ trace, top, low }) {
+  const range = top - low, depth = item => (top - item.value) / range;
+  /** The moment between two pictures when the depth passed `level`. */
+  const passes = (list, level, rising) => {
+    for (let i = 1; i < list.length; i++) {
+      const [a, b] = [depth(list[i - 1]), depth(list[i])];
+      if (rising ? a < level && b >= level : a > level && b <= level) return list[i - 1].time + (list[i].time - list[i - 1].time) * (level - a) / (b - a);
+    }
+    return NaN;
+  };
+  const turn = trace.findIndex(item => item.value <= low + range * 0.02), there = trace.slice(0, turn + 1), back = trace.slice(turn);
+  // It may leave the far end more than once, for example when a rep gets stuck. The last time counts.
+  const last = back.map(item => depth(item) >= 0.8).lastIndexOf(true), way = back.slice(Math.max(0, last));
+  const out = passes(there, 0.8, true) - passes(there, 0.2, true), returned = passes(way, 0.45, false) - passes(way, 0.8, false);
+  // A rep starts and ends slowly, like a swing. These are the shares of its time that the measured parts take.
+  return { out: out > 0 ? out / 410 : null, back: returned > 0 ? returned / 237 : null };
+}
+
 export class Counter {
   /**
    * @param rest 'high' if the measurement is largest in the starting position, 'low' if smallest
@@ -46,6 +68,12 @@ export class Counter {
     return Math.max(0, Math.min(1, (top - this.value) / (this.usual || this.swing * 1.5)));
   }
 
+  /** One rep alone may have been something else, like picking up the weight, so it doesn't set the standard yet. */
+  #least() { return Math.max(this.swing, this.usual * (this.reps.length > 1 ? 0.45 : 0.25)); }
+
+  /** Takes back a rep that turned out not to be one. */
+  remove(rep) { this.reps = this.reps.filter(other => other !== rep); }
+
   #top() { return this.recent.reduce((best, item) => item.value > best.value ? item : best); }
 
   /** @returns the rep that was just finished, or null */
@@ -76,7 +104,7 @@ export class Counter {
         // It began when the measurement was last near the top.
         const near = [...this.recent].reverse().find(item => top.value - item.value < this.swing * 0.15) ?? top;
         this.phase = 'moving';
-        this.rep = { start: near.time, hard: time, top: top.value, low: value };
+        this.rep = { start: near.time, hard: time, top: top.value, low: value, trace: this.recent.filter(item => item.time >= near.time) };
         this.recent = [];
         this.first = false;
       }
@@ -84,7 +112,9 @@ export class Counter {
     }
 
     const { rep } = this;
-    if (value < rep.low) Object.assign(rep, { low: value, hard: time });
+    rep.trace.push({ value, time });
+    if (value < rep.low) Object.assign(rep, { low: value, hard: time, high: -Infinity });
+    if (value > (rep.high ?? -Infinity)) Object.assign(rep, { high: value, highAt: time });
     const range = rep.top - rep.low;
     if (time - rep.start > LONGEST_MS) {
       // Not a rep: a new position, like sitting down between sets.
@@ -93,12 +123,19 @@ export class Counter {
       this.recent = [{ value, time }];
       return null;
     }
-    if (value < rep.low + range * 0.7 || value - rep.low < this.swing * 0.4) return null;
+    if (value < rep.low + range * 0.7 || value - rep.low < this.swing * 0.4) {
+      // Many people never go all the way back between reps. If they came at least halfway and are clearly
+      // on their way again, that was a rep, and the next one has begun.
+      const back = rep.high - rep.low, again = rep.high - value;
+      if (back < range * 0.5 || again < Math.max(this.swing * 0.6, range * 0.25) || range < this.#least() || rep.highAt - rep.start < SHORTEST_MS) return null;
+      this.rep = { start: rep.highAt, hard: time, top: rep.high, low: value, trace: rep.trace.filter(item => item.time >= rep.highAt) };
+      return this.#finish({ start: rep.start, hard: rep.hard, end: rep.highAt, range, endValue: rep.high, counted: time, ...timing(rep) });
+    }
     this.phase = 'rest';
     this.rep = null;
     this.recent = [{ value, time }];
-    if (range < Math.max(this.swing, this.usual * 0.45) || time - rep.start < SHORTEST_MS) return null;
-    return this.#finish({ start: rep.start, hard: rep.hard, end: time, range, endValue: value, counted: time });
+    if (range < this.#least() || time - rep.start < SHORTEST_MS) return null;
+    return this.#finish({ start: rep.start, hard: rep.hard, end: time, range, endValue: value, counted: time, ...timing(rep) });
   }
 
   /** The first pull of a set that starts at the far end: up from the floor until it stops rising. */

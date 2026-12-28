@@ -5,9 +5,12 @@ import { exercise as find } from './library.js';
 import { MOVEMENTS } from './movements.js';
 import { SetTracker } from './follow.js';
 import { placement } from './placement.js';
-import { angleLabel } from './record.js';
+import { BodyArt } from './bodyart.js';
+import { colourOf, hexOf } from './colours.js';
+import { angleLabel, showRail } from './record.js';
+import { showReps } from './repbar.js';
 import { save, settings } from './settings.js';
-import { hush, say, unlock } from './voice.js';
+import { clank, hush, say, unlock } from './voice.js';
 
 const ICONS = {
   ok: '<svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg>',
@@ -20,6 +23,7 @@ const LEGS = [[23, 25], [24, 26], [25, 27], [26, 28]];
 const WRONG_LINES = { chest: TORSO, still: TORSO, line: [...TORSO, ...LEGS], elbows: [[11, 13], [12, 14]], hinge: LEGS, depth: LEGS };
 const FEEDBACK_MS = 2400;
 
+const art = new BodyArt(camera.ctx);
 let exercise, movement, tracker, lastRep = null;
 
 function message(text, kind = '') {
@@ -41,11 +45,13 @@ function showScore() {
   const { reps } = tracker.follower;
   $('score').textContent = reps.length ? `${reps.filter(rep => rep.good).length} good` : 'Practice';
   $('count').textContent = reps.length;
+  showReps($('liveReps'), reps, { animate: true });
 }
 
 function reset() {
   tracker = new SetTracker(exercise.movement, exercise);
   lastRep = null;
+  art.reset();
   showChecks(null);
   showScore();
   message('');
@@ -62,9 +68,12 @@ function steady(problem, now) {
 function onFrame({ points, measured, now }) {
   const { state, measured: smooth, rep } = tracker.update(measured, now);
   const problem = steady(placement(points, measured, exercise.movement), now);
-  if (points) {
-    camera.drawBody(points, { wrong: state.faults.flatMap(fault => WRONG_LINES[fault] ?? []), labels: angleLabel(exercise.movement, points, smooth) });
+  if (rep) {
+    art.burst(now, rep.good);
+    clank(rep.good);
   }
+  art.draw(points, now, { colour: hexOf(exercise), movement: exercise.movement, wrong: state.faults.flatMap(fault => WRONG_LINES[fault] ?? []), labels: points ? angleLabel(exercise.movement, points, smooth) : [] });
+  showRail(exercise.movement, state);
   if (rep) {
     lastRep = { good: rep.good, cue: rep.cue, at: now };
     showChecks(rep.results);
@@ -118,7 +127,8 @@ export function open(id, onError) {
   movement = MOVEMENTS[exercise.movement];
   $('liveName').textContent = exercise.name;
   $('score').className = '';
-  $('count').hidden = false;
+  $('live').dataset.colour = colourOf(exercise);
+  $('count').hidden = $('liveReps').hidden = false;
   $('countdown').hidden = true;
   showVoice();
   reset();
@@ -151,7 +161,7 @@ $('again').addEventListener('click', () => {
   unlock();
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 });
-$('done').addEventListener('click', () => $('summary').close());
+$('summaryDone').addEventListener('click', () => $('summary').close());
 $('summary').addEventListener('close', () => {
   if ($('summary').returnValue !== 'again' && location.hash.startsWith('#practise-')) location.hash = `exercise-${exercise.id}`;
   $('summary').returnValue = '';
