@@ -1,12 +1,13 @@
 # Reps
 
 A web app for the gym: it films your sets, counts the reps, checks your form and keeps your training log.
-Everything happens on the phone. Videos are never uploaded, and the page blocks all connections except to its own files.
+Filming, counting and the log stay on the phone, and videos are never uploaded. Workouts you choose to share with friends go to a small server, as plain numbers. The page blocks all connections except to its own files and that server.
 
 - **Log:** every workout with its videos, and the muscles trained this week.
 - **Workouts:** ready-made plans and your own, with every set ticked off, a rest timer, and a picture to share at the end. It suggests the plan whose muscles are rested.
 - **Record:** choose from 326 exercises or let the app recognise the movement. Raise a hand to start and stop. It counts out loud or times a hold, then lets you correct the result and export an MP4 with the count burned in. Sets can also be written down without filming.
 - **Progress:** strength over time, sets per week, personal bests, and which muscles are still tired.
+- **Friends:** invite-only. A feed of shared workouts with kudos and comments, profiles, and leaderboards for every lift, with a separate one for sets the camera counted. No email, no password, no search for strangers.
 - **Exercises:** a moving figure that shows each one from any side with the working muscles in red, steps, common mistakes, and practice with live corrections.
 - Works offline, can be added to the Home Screen, and backs up to a file.
 
@@ -22,6 +23,10 @@ It gives general guidance and doesn't replace a coach or medical advice.
 | `workouts.js`, `plans-page.js`, `go.js` | The plans, making your own, and the workout that's going on |
 | `progress-data.js`, `progress.js`, `charts.js` | The Progress page: its numbers, the page and the two charts |
 | `setlog.js`, `card.js`, `backup.js` | Sets without a video, the picture to share, and the backup file |
+| `server.js`, `account.js` | The address of the friends server, and the only code that talks to it. The address is also in the Content-Security-Policy of `index.html` |
+| `friends-data.js`, `share.js` | What is shared of a workout, and the sheet that shares it |
+| `social.js`, `friends.js`, `people.js`, `join.js` | The friends pages: their common parts, feed and leaderboards, posts and people, joining and the account |
+| `body-picture.js` | Still pictures of the body with the trained muscles |
 | `body.js`, `counter.js`, `follow.js` | Measuring a body, counting reps, judging them and recognising the movement |
 | `templates.js` | What each movement looks like. Made by `node tests/make-templates.mjs` |
 | `overlay.js`, `export.js` | The video graphics, and rendering them into the video |

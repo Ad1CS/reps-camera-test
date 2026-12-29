@@ -15,14 +15,17 @@ test('Everything the app loads is available offline', () => {
 test('Every word in the page is readable by screen readers: buttons have names', () => {
   for (const [button] of read('index.html').matchAll(/<button[^>]*>(?:(?!<\/button>)[\s\S])*<\/button>/g)) {
     const text = button.replace(/<[^>]+>/g, '').trim();
-    const filled = /id="(workoutEdit|logWatch|newExercise|setExercise|voice|timer|confirmYes)"/.test(button);
+    const filled = /id="(workoutEdit|logWatch|shareSend|newExercise|setExercise|voice|timer|confirmYes)"/.test(button);
     assert.ok(text || /aria-label=/.test(button) || filled, button);
   }
 });
-test('The page only talks to itself', () => {
+test('The page only talks to itself and the friends server', () => {
   const policy = read('index.html').match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(policy, /default-src 'none'/);
-  assert.doesNotMatch(policy, /https?:|\*/);
+  const server = read('server.js').match(/SERVER = '([^']+)'/)[1], outside = policy.split(/[\s;]+/).filter(word => /^\w+:\/\/|\*/.test(word));
+  assert.deepEqual(outside, [server], 'one address, in one place');
+  assert.match(server, /^https:\/\/[\w.-]+$/);
+  assert.match(policy, new RegExp(`connect-src [^;]*${server}`));
 });
 test('Every element the code looks up exists', () => {
   const html = read('index.html');

@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Blocks every connection except to this page's own files. The tracking library would otherwise
-     send usage statistics to Google. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- Blocks every connection except to this page's own files and the friends server (the address in server.js).
+     The tracking library would otherwise send usage statistics to Google. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' blob: https://reps-friends.example.workers.dev; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Film your sets. Reps counts them, checks your form and keeps your training log.">
 <meta name="robots" content="noindex">
@@ -23,7 +23,7 @@
 <body>
 
 <main id="log" class="page tabbed">
-  <header class="nav"><span></span><b>Log</b><a href="#settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a7.6 7.6 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L14 2.5h-4l-.3 2.4a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.3 2.4h4l.3-2.4a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z"/></svg></a></header>
+  <header class="nav"><span></span><div class="segments"><a href="#" aria-current="page">Log</a><a href="#progress">Progress</a></div><a href="#settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a7.6 7.6 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L14 2.5h-4l-.3 2.4a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.3 2.4h4l.3-2.4a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z"/></svg></a></header>
   <div id="hero"><div><h1></h1><dl id="heroStats" class="stats"></dl><p id="heroText"></p></div><div id="heroMove" class="figure"></div></div>
   <section id="week" hidden>
     <ol id="days"></ol>
@@ -80,11 +80,11 @@
   <div class="stage"><div id="finishedMove" class="figure"></div><dl id="finishedStats" class="stats three"></dl></div>
   <dl id="finishedFacts" class="facts"></dl>
   <div id="finishedList" class="items"></div>
-  <div class="actions"><button id="finishedShare" class="button">Share picture</button></div>
+  <div class="actions"><button id="finishedShare" class="button plain">Share picture</button><button id="finishedPost" class="button">Share with friends</button></div>
 </main>
 
 <main id="progress" class="page tabbed" hidden>
-  <header class="nav"><span></span><b>Progress</b><span></span></header>
+  <header class="nav"><span></span><div class="segments"><a href="#">Log</a><a href="#progress" aria-current="page">Progress</a></div><a href="#settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a7.6 7.6 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L14 2.5h-4l-.3 2.4a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.3 2.4h4l.3-2.4a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z"/></svg></a></header>
   <h1>Progress</h1>
   <p id="progressEmpty" class="under" hidden>Do a few sets and your progress shows up here.</p>
   <div id="progressBody">
@@ -103,6 +103,7 @@
   <section><h2>Common mistakes</h2><dl id="exAvoid" class="mistakes"></dl></section>
   <section><h2>Muscles</h2><div id="exBody" class="bodies"></div><p id="exKey" class="key"></p></section>
   <section id="exHistory" hidden><h2>Your sets</h2><div class="group"></div></section>
+  <section id="exFriends"><h2>Friends</h2><div class="group"><a id="exBoard" class="row"><span>Leaderboard</span><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></a></div></section>
   <section><h2>Filming it</h2><p id="exFilm"></p><p id="exFaint" class="note" hidden>This movement is small, so check the count afterwards.</p></section>
   <div class="actions"><button id="exPractise" class="button plain">Practise</button><button id="exRecord" class="button">Record a set</button></div>
 </main>
@@ -198,6 +199,7 @@
 
 <main id="settings" class="page grouped" hidden>
   <header class="nav solid"><button class="back" data-back=""><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Log</button><b>Settings</b><span></span></header>
+  <div id="settingsAccount" class="group"><a class="row" href="#account"><span>Friends account</span><b></b><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></a></div>
   <div class="group">
     <div class="row"><span>Weight unit</span><div id="settingsUnit" class="segments" role="group" aria-label="Weight unit"></div></div>
     <div class="row"><span>Empty bar</span><div id="settingsBar" class="segments" role="group" aria-label="Weight of the empty bar"></div></div>
@@ -218,9 +220,22 @@
     <div class="row"><span>Saved on this phone</span><b id="storageText"></b></div>
     <button id="deleteAll" class="row danger">Delete all sets</button>
   </div>
-  <p class="foot">Sets and videos are only stored on this phone. Clearing Safari’s website data deletes them, so save the videos you like to Photos.</p>
+  <p class="foot">Sets and videos are only stored on this phone, except for the workouts you share with friends: those are on the Reps server too, without videos. Clearing Safari’s website data deletes them, so save the videos you like to Photos.</p>
   <div id="install"><div class="group"><p class="row text">In Safari, tap Share, then Add to Home Screen.</p></div><p class="foot">Reps then opens full screen, works without internet, and Safari won’t clear your sets after a week away.</p></div>
   <p class="foot about">Reps gives general guidance, not medical advice. Stop if anything hurts.<br><br>Exercise drawings by <a href="https://github.com/everkinetic/data">Everkinetic</a>, adapted, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Moving figure from MakeHuman (CC0). Muscle map by react-native-body-highlighter. Tracking by MediaPipe, video by Mediabunny.</p>
+</main>
+
+<main id="friends" class="page tabbed" hidden>
+  <header class="nav"><a id="toPeople" href="#people" class="icon" aria-label="Your friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.7"/><path d="M2.5 19.5c.5-3.6 3-5.5 6.5-5.5s6 1.9 6.5 5.5M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.6c2 .8 3.2 2.5 3.5 4.9"/></svg></a><div class="segments"><a href="#friends">Feed</a><a href="#boards">Leaderboards</a></div><a id="toNews" href="#news" class="icon" aria-label="News"><svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/></svg></a></header>
+  <h1></h1>
+  <div id="friendsBody"></div>
+</main>
+
+<main id="social" class="page" hidden>
+  <header class="nav"><button class="back" data-history><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Back</button><b></b><span id="socialAction"></span></header>
+  <h1></h1>
+  <div id="socialBody"></div>
+  <form id="commentForm" class="actions" hidden><textarea id="commentText" rows="1" maxlength="500" placeholder="Write a comment" aria-label="Comment"></textarea><button id="commentSend" class="button">Send</button></form>
 </main>
 
 <main id="problem" class="page" hidden>
@@ -236,7 +251,7 @@
   <a href="#workouts" data-tab="workouts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 5.5l1 1 1.5-2M4 11.5l1 1 1.5-2M4 17.5l1 1 1.5-2"/></svg>Workouts</a>
   <a href="#new" class="rec" aria-label="Record a set"><i></i></a>
   <a href="#exercises" data-tab="exercises"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 10v4M5.5 7.5v9M18.5 7.5v9M21.5 10v4M5.5 12h13"/></svg>Exercises</a>
-  <a href="#progress" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5h16M4 15l5-5 4 3 7-8"/></svg>Progress</a>
+  <a href="#friends" data-tab="friends"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.7"/><path d="M2.5 19.5c.5-3.6 3-5.5 6.5-5.5s6 1.9 6.5 5.5M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.6c2 .8 3.2 2.5 3.5 4.9"/></svg>Friends</a>
 </nav>
 
 <dialog id="picker">
@@ -248,6 +263,12 @@
   <div class="stepper"><button id="logLess" aria-label="Less"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><label><input id="logValue" type="text" inputmode="numeric" autocomplete="off" maxlength="6"><span id="logUnit"></span></label><button id="logMore" aria-label="More"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div>
   <button id="logWatch" class="button plain" hidden></button><button id="logSave" class="button">Save set</button><button class="button plain close">Cancel</button></dialog>
 
+<dialog id="shareSheet" class="sheet"><h2></h2><p id="shareText"></p>
+  <label class="field"><span>Title</span><input id="shareTitle" type="text" maxlength="60" autocomplete="off"></label>
+  <label class="field"><span>Note</span><textarea id="shareNote" rows="3" maxlength="500" placeholder="How did it go?"></textarea></label>
+  <p id="shareError" class="wrong" role="alert"></p>
+  <button id="shareSend" class="button"></button><button class="button plain close">Cancel</button></dialog>
+
 <dialog id="confirm" class="alert"><h2 id="confirmTitle"></h2><p id="confirmText"></p><div><button id="confirmNo" autofocus>Cancel</button><button id="confirmYes" class="danger"></button></div></dialog>
 
 <dialog id="summary" class="sheet"><h2 id="summaryTitle"></h2><p id="summaryText"></p><ul id="summaryChecks"></ul><button id="again" class="button">Do another set</button><button id="copySummary" class="button plain">Copy details</button><button id="summaryDone" class="button plain">Done</button></dialog>
@@ -255,6 +276,8 @@
 <dialog id="resultSheet" class="sheet"><h2 id="verdict"></h2><p id="verdictDetail"></p><pre id="report"></pre><button id="copy" class="button">Copy results</button><button class="button plain close">Close</button></dialog>
 
 <dialog id="clipSheet" class="sheet"><h2>Test clip</h2><p>The lines and the label are part of the video file.</p><video id="clip" controls playsinline loop></video><button id="share" class="button">Save or share</button><button class="button plain close">Close</button></dialog>
+
+<p id="toast" role="status" hidden></p>
 
 <script type="module" src="app.js"></script>
 </body>

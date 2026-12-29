@@ -7,9 +7,12 @@ import { settings as camera } from './camera.js';
 import { clank, unlock } from './voice.js';
 import { makeBackup, readBackup } from './backup.js';
 import { shareFile } from './card.js';
+import { me } from './account.js';
 import * as store from './store.js';
 
 export async function openSettings() {
+  $('settingsAccount').hidden = !me();
+  $('settingsAccount').querySelector('b').textContent = me()?.name ?? '';
   const bars = () => choices($('settingsBar'), BARS[settings.unit].map(weight => [weight, String(weight)]), settings.bar || BARS[settings.unit][0], bar => save({ bar }));
   choices($('settingsUnit'), [['kg', 'kg'], ['lb', 'lb']], settings.unit, unit => { save({ unit, bar: 0 }); bars(); });
   bars();

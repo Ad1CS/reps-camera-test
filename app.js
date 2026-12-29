@@ -1,6 +1,7 @@
 // Screens and navigation:
-// # (log), #workouts, #workout-<id>, #edit-<id>, #go (the workout going on), #finished-<id>, #progress, #new, #record, #done-<id>, #set-<id>, #exercises, #exercise-<id>, #practise-<id>, #settings, #speed.
-import { $ } from './dom.js';
+// Friends: #friends (feed), #boards, #board-<exercise>, #post-<id>, #person-<id>, #people, #invite, #news, #join-<code>, #signin, #code, #account.
+// Everything else: # (log), #workouts, #workout-<id>, #edit-<id>, #go (the workout going on), #finished-<id>, #progress, #new, #record, #done-<id>, #set-<id>, #exercises, #exercise-<id>, #practise-<id>, #settings, #speed.
+import { $, swap } from './dom.js';
 import * as camera from './camera.js';
 import * as record from './record.js';
 import * as coach from './coach.js';
@@ -16,9 +17,16 @@ import { stopFigure } from './player.js';
 import * as done from './done.js';
 import { openSetup } from './setup.js';
 import { openSettings } from './prefs.js';
+import { me } from './account.js';
+import { leave } from './social.js';
+import { openFriends, peek } from './friends.js';
+import { openBoard, openInvite, openNews, openPeople, openPerson, openPost } from './people.js';
+import { openAccount, openCode, openJoin, openSignIn } from './join.js';
 
-const SCREENS = ['log', 'workouts', 'workout', 'edit', 'go', 'finished', 'progress', 'exercises', 'exercise', 'new', 'live', 'done', 'set', 'settings', 'problem'];
-const TABS = ['log', 'workouts', 'exercises', 'progress'];
+const SCREENS = ['log', 'workouts', 'workout', 'edit', 'go', 'finished', 'progress', 'exercises', 'exercise', 'new', 'live', 'done', 'set', 'settings', 'friends', 'social', 'problem'];
+const TABS = ['log', 'workouts', 'exercises', 'progress', 'friends'];
+/** Pages about friends. They open at once and fill up when the server answers. The ones in the second list need an account. */
+const OUTSIDE = { join: openJoin, signin: openSignIn }, INSIDE = { post: openPost, person: openPerson, board: openBoard, people: openPeople, invite: openInvite, news: openNews, code: openCode, account: openAccount };
 
 /** How far down each screen was, so going back returns to the same place. */
 const scrolled = {};
@@ -30,7 +38,7 @@ function show(name, { keep = false } = {}) {
   $('tabs').hidden = !TABS.includes(name);
   showGoing(TABS.includes(name));
   for (const tab of $('tabs').children) {
-    if (tab.dataset.tab === name) tab.setAttribute('aria-current', 'page');
+    if (tab.dataset.tab === (name === 'progress' ? 'log' : name)) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
   screen = name;
@@ -43,9 +51,11 @@ function show(name, { keep = false } = {}) {
 
 /** The small title in the top bar appears once the big one has scrolled under it. */
 function watchTitle() {
-  const page = $(screen), bar = page.querySelector('.nav'), title = page.querySelector('h1');
+  const page = $(screen), bar = page.querySelector('.nav'), title = [...page.querySelectorAll('h1')].find(heading => heading.offsetParent);
   if (!bar) return;
-  const edge = title && !bar.classList.contains('solid') ? title.getBoundingClientRect().bottom + scrollY - bar.offsetHeight - 6 : 4;
+  // Where something stands above the title, the bar needs its background right away.
+  const leads = title && title.getBoundingClientRect().top + scrollY < bar.offsetHeight + 24;
+  const edge = leads && !bar.classList.contains('solid') ? title.getBoundingClientRect().bottom + scrollY - bar.offsetHeight - 6 : 4;
   bar.classList.toggle('scrolled', scrollY > edge);
 }
 addEventListener('scroll', watchTitle, { passive: true });
@@ -62,13 +72,13 @@ function showLive(controls) {
 
 /** The exercise page can be reached from many places. Its back button leads to where you came from. */
 function backTo(from) {
-  const button = $('exercise').querySelector('.back'), [to, text] = from === 'go' || from.startsWith('workout-') || from.startsWith('finished-') ? [from, 'Workout'] : from === 'progress' ? [from, 'Progress'] : from === '' ? ['', 'Log'] : ['exercises', 'Exercises'];
+  const button = $('exercise').querySelector('.back'), [to, text] = from === 'go' || from.startsWith('workout-') || from.startsWith('finished-') ? [from, 'Workout'] : from === 'progress' ? [from, 'Progress'] : /^(board|post|person)-/.test(from) ? [from, 'Back'] : from === '' ? ['', 'Log'] : ['exercises', 'Exercises'];
   button.dataset.back = to;
   button.lastChild.textContent = text;
 }
 
-const NAMES = { workouts: 'Workouts', go: 'Workout', progress: 'Progress', new: 'New set', record: 'Record', exercises: 'Exercises', settings: 'Settings', speed: 'Tracking speed' };
-let turn = 0;
+const NAMES = { workouts: 'Workouts', go: 'Workout', progress: 'Progress', new: 'New set', record: 'Record', exercises: 'Exercises', settings: 'Settings', speed: 'Tracking speed', friends: 'Friends', boards: 'Leaderboards', people: 'Your friends', news: 'News', invite: 'Invite friends', account: 'Account' };
+let turn = 0, steps = 0;
 
 async function route() {
   const mine = ++turn;
@@ -81,6 +91,12 @@ async function route() {
   review.close();
   closeGo();
   stopFigure();
+  leave();
+  $('toast').hidden = true;
+  // Counts the steps inside the app, so "Back" knows whether there's a page of ours to go back to.
+  if (history.state?.step === undefined) history.replaceState({ step: first ? 0 : steps + 1 }, '');
+  steps = history.state.step;
+  const [, kind, about] = hash.match(/^([a-z]+)(?:-(.+))?$/) ?? [];
   const [, id] = hash.match(/^(?:set|done|exercise|practise|workout|edit|finished)-(.+)$/) ?? [];
   document.title = NAMES[hash] ? `${NAMES[hash]}, Reps` : 'Reps';
   try {
@@ -132,6 +148,18 @@ async function route() {
     } else if (hash === 'exercises') {
       openBrowse();
       show('exercises', { keep: true });
+    } else if (hash === 'friends' || hash === 'boards') {
+      openFriends(hash === 'boards' ? 'boards' : 'feed');
+      show('friends', { keep: true });
+    } else if (Object.hasOwn(OUTSIDE, kind ?? '')) {
+      show('social');
+      OUTSIDE[kind](about);
+      watchTitle();
+    } else if (Object.hasOwn(INSIDE, kind ?? '')) {
+      if (!me()) return swap('#friends');
+      show('social');
+      if (INSIDE[kind](about) === false) return swap('#friends');
+      watchTitle();
     } else if (hash === 'settings') {
       await openSettings();
       if (mine === turn) show('settings');
@@ -139,7 +167,7 @@ async function route() {
       await openLog();
       if (mine === turn) { show('log', { keep: true }); playLog(); }
     }
-    if (mine === turn && !found) location.replace('#');
+    if (mine === turn && !found) swap('#');
   } catch (error) {
     console.error(error);
     if (mine === turn) showProblem(error.message || 'Something went wrong. Please try again.');
@@ -153,9 +181,11 @@ $('leave').addEventListener('click', () => {
 $('flip').addEventListener('click', camera.flip);
 $('retry').addEventListener('click', route);
 for (const button of document.querySelectorAll('[data-back]')) button.addEventListener('click', () => { location.hash = button.dataset.back; });
+for (const button of document.querySelectorAll('[data-history]')) button.addEventListener('click', () => { if (steps > 0) history.back(); else location.hash = 'friends'; });
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 addEventListener('hashchange', route);
 route();
+peek();
 
 // ---------- Offline use ----------
 

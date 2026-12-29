@@ -1,4 +1,5 @@
 // One exercise: how it's done, what goes wrong, which muscles work and what you've lifted.
+import { me } from './account.js';
 import { $, make } from './dom.js';
 import { exercise as find } from './library.js';
 import { MOVEMENTS, filming, isBlind, isTimed } from './movements.js';
@@ -45,6 +46,8 @@ export async function openExercise(id) {
   $('exBody').innerHTML = bodies([item.muscle], item.others);
   $('exKey').replaceChildren(make('span', { className: 'main', textContent: main }), ...others.map(name => make('span', { textContent: name })));
   const blind = isBlind(item.movement);
+  $('exFriends').hidden = !me();
+  $('exBoard').href = `#board-${item.id}`;
   $('exFilm').textContent = blind ? 'The camera can’t follow this one well enough. Write your sets down instead.' : filming(item.movement);
   $('exPractise').hidden = blind || isTimed(item.movement);
   $('exRecord').textContent = blind ? 'Log a set' : 'Record a set';

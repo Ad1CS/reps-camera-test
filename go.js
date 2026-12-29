@@ -13,6 +13,7 @@ import { startRest, stopRest } from './rest.js';
 import { logSet, numbers, parseReps, parseTime, setText } from './setlog.js';
 import { clock, count, formatNumber, parseWeight, save, settings } from './settings.js';
 import { shareCard } from './card.js';
+import { shareButton } from './share.js';
 import { fanfare, unlock } from './voice.js';
 import * as store from './store.js';
 import * as workouts from './workouts.js';
@@ -161,6 +162,7 @@ export async function openFinished(id) {
   $('finishedDay').textContent = day;
   $('finishedStats').replaceChildren(...numbers(stats));
   showFacts($('finishedFacts'), best.slice(0, 4));
+  await shareButton($('finishedPost'), `workout-${id}`);
   $('finishedList').replaceChildren(...groups.map(({ item, sets: list }) => make('a', { className: 'item', href: `#exercise-${item.id}` }, thumb(item), make('span', {}, make('b', { textContent: item.name }), make('span', { textContent: list.map(setText).join(', ') })))));
   // Fresh out of the gym, not when looking at it again later.
   if (best.length && entry && Date.now() - entry.ended < 4000) fanfare();

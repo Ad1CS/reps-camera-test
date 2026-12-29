@@ -5,6 +5,8 @@ import { thumb } from './art.js';
 import { count, formatNumber, settings } from './settings.js';
 import { numbers, setText } from './setlog.js';
 import { past } from './workouts.js';
+import { me } from './account.js';
+import { sharePill } from './share.js';
 import { totals, weekStart } from './edit.js';
 import { records, streak, week as daysOf } from './insights.js';
 import { figure } from './player.js';
@@ -68,6 +70,8 @@ export async function openLog() {
     const byExercise = group(inOrder, set => find(set.exercise)?.id ?? '');
     return make('section', { className: 'day' },
       make('header', {}, make('h2', { textContent: dayName(day[0].createdAt) }), make('span', { textContent: count(day.length, 'set') })), ...(workouts.length ? [make('p', { className: 'dids' }, ...workouts)] : []),
+      // Sets that aren't part of a workout can be shared as a day, for a week.
+      ...(me() && Date.now() - day[0].createdAt < 7 * 86_400_000 && day.some(set => !names.has(set.workout)) ? [sharePill(`day-${new Date(day[0].createdAt).setHours(0, 0, 0, 0)}`)] : []),
       ...[...byExercise.values()].map(list => {
         const item = find(list[0].exercise);
         const top = list.reduce((best, set) => set.weight > best.weight || (set.weight === best.weight && (set.seconds ?? set.reps.length) > (best.seconds ?? best.reps.length)) ? set : best);

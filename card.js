@@ -1,32 +1,9 @@
 // A picture of a finished workout to share: the trained muscles, the numbers and the exercises.
-import { STUDIO, Figure, loadBody } from './figure.js';
-import { POSES, fit, frameAt } from './motions.js';
+import { bodySides } from './body-picture.js';
 import { setText } from './setlog.js';
 
 const WIDE = 1080, HIGH = 1350, SIDE = 72, BLUE = '#1463f0', TEXT = '#0b0d12', SOFT = '#626875', TINT = '#eff3fa';
 const FONT = '-apple-system, system-ui, "Segoe UI", sans-serif';
-
-/** The body from the front and from the back. */
-async function bodies(main, others, width, height) {
-  const body = await loadBody(), canvas = document.createElement('canvas'), pictures = [];
-  canvas.width = width;
-  canvas.height = height;
-  const figure = new Figure(canvas, body);
-  try {
-    figure.setMuscles(main, others);
-    for (const turn of [0, 180]) {
-      const motion = { ...POSES.stand, view: [turn, 4] }, frame = frameAt(motion, 0, body.skeleton), copy = document.createElement('canvas');
-      figure.draw(frame, [], fit(motion, body.skeleton, width / height), STUDIO, 4);
-      copy.width = width;
-      copy.height = height;
-      copy.getContext('2d').drawImage(canvas, 0, 0);
-      pictures.push(copy);
-    }
-  } finally {
-    figure.dispose();
-  }
-  return pictures;
-}
 
 export async function makeCard({ name, day, stats, groups, best, main, others }) {
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
@@ -47,7 +24,7 @@ export async function makeCard({ name, day, stats, groups, best, main, others })
   text(name, SIDE, 142, 78, { weight: 700, room: WIDE - 2 * SIDE });
   text(day, SIDE, 196, 34, { fill: SOFT });
   try {
-    const [front, back] = await bodies(main, others, 440, 540);
+    const [front, back] = await bodySides(main, others, 440, 540);
     ctx.drawImage(front, 84, 226);
     ctx.drawImage(back, WIDE - 84 - 440, 226);
   } catch (error) { console.warn('The card has no body', error); }
