@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Counter } from '../counter.js';
-import { effort, oneRep, records, streak, tempo, tempoText, week } from '../insights.js';
+import { effort, lastDays, oneRep, records, streak, tempo, tempoText } from '../insights.js';
 import { EXERCISES } from '../library.js';
 import { load, perSide } from '../plates.js';
 
@@ -71,7 +71,7 @@ test('Records', () => {
 });
 test('The week and the streak', () => {
   const sets = [make(1, 1, 0), make(1, 1, 0), make(1, 1, 2), make(1, 1, 3), make(1, 1, 9), make(1, 1, 14), make(1, 1, 30)];
-  assert.deepEqual(week(sets, NOW).map(day => day.length), [1, 0, 2, 0, 0, 0, 0]);
+  assert.deepEqual(lastDays([{ createdAt: NOW }, { createdAt: NOW - DAY }, { createdAt: NOW - 6 * DAY }, { createdAt: NOW - 7 * DAY }, { createdAt: NOW + DAY }], NOW).map(day => day.length), [1, 0, 0, 0, 0, 1, 1]);
   assert.equal(streak(sets, NOW), 3);
   assert.equal(streak(sets.slice(3), NOW), 2, 'nothing yet this week');
   assert.equal(streak([], NOW), 0);

@@ -35,14 +35,6 @@ export function weekStart(date) {
   return day.getTime();
 }
 
-export function totals(sets, unit) {
-  return {
-    sets: sets.length,
-    reps: sets.reduce((sum, set) => sum + set.reps.length, 0),
-    volume: Math.round(sets.reduce((sum, set) => sum + convert(set.weight, set.unit, unit) * set.reps.length, 0)),
-  };
-}
-
 /** The heaviest set of each exercise; more reps win a tie. */
 export function heaviest(sets) {
   const best = new Map();

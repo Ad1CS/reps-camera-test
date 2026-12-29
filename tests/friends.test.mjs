@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, bestsOf, collect, exerciseName, initials, inviteCode, isFilmed, liftText, musclesOf, nameOf, place, places, postId, setsText, shortDay, toGroups, weeksInARow, weightText } from '../friends-data.js';
+import { ago, bestsOf, collect, exerciseName, inviteCode, isFilmed, liftText, nameOf, place, places, postId, setsText, shortDay, statsOf, toGroups, weeksInARow, weightText } from '../friends-data.js';
 import { exercise } from '../library.js';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR, NOW = new Date(2026, 11, 30, 18).getTime();
@@ -11,7 +11,7 @@ const filmed = reps => ({ video: undefined, reps: Array.from({ length: reps }, (
 test('What is sent: weights and reps in kilos, and nothing about the body or the video', () => {
   const sets = [make('bench-press', 225, 5, HOUR, { unit: 'lb', thumb: 'picture', confidence: 0.9, ...filmed(5) }), make('bench-press', 60, 10, 2 * HOUR), make('plank', 0, 0, HOUR / 2, { seconds: 61.7 }), make('nothing', 10, 10), make('back-squat', 100, 0)];
   const groups = toGroups(sets, sets);
-  assert.deepEqual(groups, [{ exercise: 'bench-press', sets: [{ kilos: 60, reps: 10, seconds: 0, filmed: false }, { kilos: 102.058, reps: 5, seconds: 0, filmed: true, best: 'weight' }] }, { exercise: 'plank', sets: [{ kilos: 0, reps: 0, seconds: 62, filmed: false }] }]);
+  assert.deepEqual(groups, [{ exercise: 'bench-press', top: 102.058, sets: [{ kilos: 60, reps: 10, seconds: 0, filmed: false }, { kilos: 102.058, reps: 5, seconds: 0, filmed: true, best: 'weight' }] }, { exercise: 'plank', top: 62, sets: [{ kilos: 0, reps: 0, seconds: 62, filmed: false }] }]);
   assert.doesNotMatch(JSON.stringify(groups), /thumb|picture|start|confidence/);
 });
 test('Only sets the camera really counted say so', () => {
@@ -49,11 +49,8 @@ test('Weights read well in both units', () => {
   assert.equal(liftText({ kilos: 20, reps: 0, seconds: 75 }, 'kg'), '20 kg, 1:15');
   assert.equal(setsText([{ kilos: 80, reps: 8 }, { kilos: 80, reps: 9 }, { kilos: 70, reps: 12 }], 'kg'), '3 sets, best 80 kg × 9');
 });
-test('Muscles, bests and names of a shared workout', () => {
+test('Bests and names of a shared workout', () => {
   const groups = [{ exercise: 'bench-press', sets: [{ kilos: 80, reps: 8, best: 'reps' }, { kilos: 90, reps: 3, best: 'weight' }] }, { exercise: 'made-up-lift', sets: [{ kilos: 1, reps: 1 }] }];
-  const [main, others] = musclesOf(groups);
-  assert.deepEqual(main, ['chest']);
-  assert.ok(others.includes('triceps') && !others.includes('chest'));
   assert.deepEqual(bestsOf(groups).map(({ exercise, kilos }) => [exercise, kilos]), [['bench-press', 90]]);
   assert.equal(exerciseName('made-up-lift'), 'Made up lift');
 });
@@ -61,10 +58,16 @@ test('Invites are found in what people paste', () => {
   for (const text of ['HEPF9-7EQFY', 'hepf97eqfy', ' hepf9 7eqfy ', 'https://ad1cs.github.io/reps-camera-test/#join-HEPF9-7EQFY', 'Train with me on Reps. Open this link to join: https://x.y/#join-hepf9-7eqfy', 'My code is HEPF9-7EQFY, see you']) assert.equal(inviteCode(text), 'HEPF9-7EQFY', text);
   for (const text of ['', 'hello', 'HEPF9', 'https://x.y/', 'HEPF9-7EQFY-HEPF9-7EQFY']) assert.equal(inviteCode(text), null, text);
 });
+test('Three numbers say how a workout went', () => {
+  const one = (exercise, ...sets) => [{ exercise, sets: sets.map(([kilos, reps, seconds = 0]) => ({ kilos, reps, seconds })) }];
+  assert.deepEqual(statsOf(one('bench-press', [80, 8], [82.5, 6]), 'kg'), [['Heaviest set', '82.5 kg × 6'], ['Sets', '2'], ['Lifted', '1135 kg']]);
+  assert.deepEqual(statsOf(one('push-up', [0, 12], [0, 15]), 'kg', 20), [['Most reps', '15'], ['Sets', '2'], ['Time', '20 min']]);
+  assert.deepEqual(statsOf(one('push-up', [0, 12]), 'kg'), [['Most reps', '12'], ['Sets', '1'], ['Reps', '12']]);
+  assert.deepEqual(statsOf(one('plank', [0, 0, 60], [0, 0, 45]), 'kg'), [['Longest', '1:00'], ['Sets', '2'], ['Time', '1:45']]);
+});
 test('Small words', () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 103, 111].map(place), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '103rd', '111th']);
   assert.deepEqual(places([{ score: 9 }, { score: 7 }, { score: 7 }, { score: 1 }]), [1, 2, 2, 4]);
-  assert.deepEqual(['Alex', 'Alex Kim', 'alex von der Kim', '😀 Bo', 'דנה כהן', '...'].map(initials), ['A', 'AK', 'AK', 'B', 'דכ', '?']);
   assert.deepEqual([10_000, 5 * 60_000, 3 * HOUR, 2 * DAY].map(time => ago(NOW - time, NOW)), ['now', '5 min', '3 h', '2 d']);
   assert.match(ago(NOW - 400 * DAY, NOW), /2025/);
   assert.deepEqual([0, 20 * HOUR, 5 * DAY].map(time => shortDay(NOW - time, NOW)).slice(0, 2), ['Today', 'Yesterday']);

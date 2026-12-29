@@ -7,17 +7,18 @@ import * as record from './record.js';
 import * as coach from './coach.js';
 import * as speed from './speed.js';
 import * as review from './review.js';
-import { openLog, playLog } from './log.js';
+import { openLog } from './log.js';
 import { openBrowse } from './browse.js';
 import { openExercise, playExercise } from './exercise.js';
 import { openEdit, openWorkout, openWorkouts } from './plans-page.js';
-import { closeGo, openFinished, openGo, playFinished, showGoing } from './go.js';
+import { closeGo, openFinished, openGo, showGoing } from './go.js';
 import { openProgress, playProgress } from './progress.js';
 import { stopFigure } from './player.js';
 import * as done from './done.js';
 import { openSetup } from './setup.js';
 import { openSettings } from './prefs.js';
 import { me } from './account.js';
+import { OPEN } from './server.js';
 import { leave } from './social.js';
 import { openFriends, peek } from './friends.js';
 import { openBoard, openInvite, openNews, openPeople, openPerson, openPost } from './people.js';
@@ -38,27 +39,20 @@ function show(name, { keep = false } = {}) {
   $('tabs').hidden = !TABS.includes(name);
   showGoing(TABS.includes(name));
   for (const tab of $('tabs').children) {
-    if (tab.dataset.tab === (name === 'progress' ? 'log' : name)) tab.setAttribute('aria-current', 'page');
+    if (tab.dataset.tab === (name === 'progress' && OPEN ? 'log' : name)) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
   screen = name;
   shownHash = location.hash;
   scrollTo(0, keep ? scrolled[shownHash] ?? 0 : 0);
-  watchTitle();
+  watchBar();
   // Safari colours its own bar above the page like the top of the page.
-  document.querySelector('meta[name=theme-color]').content = { exercise: '#eff3fa', live: '#000000', set: '#f3f5f9', settings: '#f3f5f9', go: '#f3f5f9', edit: '#f3f5f9' }[name] ?? '#ffffff';
+  document.querySelector('meta[name=theme-color]').content = name === 'live' ? '#000000' : '#ffffff';
 }
 
-/** The small title in the top bar appears once the big one has scrolled under it. */
-function watchTitle() {
-  const page = $(screen), bar = page.querySelector('.nav'), title = [...page.querySelectorAll('h1')].find(heading => heading.offsetParent);
-  if (!bar) return;
-  // Where something stands above the title, the bar needs its background right away.
-  const leads = title && title.getBoundingClientRect().top + scrollY < bar.offsetHeight + 24;
-  const edge = leads && !bar.classList.contains('solid') ? title.getBoundingClientRect().bottom + scrollY - bar.offsetHeight - 6 : 4;
-  bar.classList.toggle('scrolled', scrollY > edge);
-}
-addEventListener('scroll', watchTitle, { passive: true });
+/** The bar with the title gets a line below it once something has scrolled under it. */
+function watchBar() { $(screen).querySelector('.nav')?.classList.toggle('scrolled', scrollY > 4); }
+addEventListener('scroll', watchBar, { passive: true });
 
 function showProblem(text) {
   $('problemText').textContent = text;
@@ -72,9 +66,7 @@ function showLive(controls) {
 
 /** The exercise page can be reached from many places. Its back button leads to where you came from. */
 function backTo(from) {
-  const button = $('exercise').querySelector('.back'), [to, text] = from === 'go' || from.startsWith('workout-') || from.startsWith('finished-') ? [from, 'Workout'] : from === 'progress' ? [from, 'Progress'] : /^(board|post|person)-/.test(from) ? [from, 'Back'] : from === '' ? ['', 'Log'] : ['exercises', 'Exercises'];
-  button.dataset.back = to;
-  button.lastChild.textContent = text;
+  $('exercise').querySelector('.back').dataset.back = /^(go|progress|)$|^(workout|finished|board|post|person)-/.test(from) ? from : 'exercises';
 }
 
 const NAMES = { workouts: 'Workouts', go: 'Workout', progress: 'Progress', new: 'New set', record: 'Record', exercises: 'Exercises', settings: 'Settings', speed: 'Tracking speed', friends: 'Friends', boards: 'Leaderboards', people: 'Your friends', news: 'News', invite: 'Invite friends', account: 'Account' };
@@ -141,31 +133,31 @@ async function route() {
       if (mine === turn && found) show('go', { keep: true });
     } else if (hash.startsWith('finished-')) {
       found = await openFinished(id);
-      if (mine === turn && found) { show('finished'); playFinished(); }
+      if (mine === turn && found) { show('finished'); }
     } else if (hash === 'progress') {
       await openProgress();
       if (mine === turn) { show('progress'); playProgress(); }
     } else if (hash === 'exercises') {
       openBrowse();
       show('exercises', { keep: true });
+    } else if (!OPEN && (hash === 'friends' || hash === 'boards' || Object.hasOwn(OUTSIDE, kind ?? '') || Object.hasOwn(INSIDE, kind ?? ''))) {
+      return swap('#');
     } else if (hash === 'friends' || hash === 'boards') {
       openFriends(hash === 'boards' ? 'boards' : 'feed');
       show('friends', { keep: true });
     } else if (Object.hasOwn(OUTSIDE, kind ?? '')) {
       show('social');
       OUTSIDE[kind](about);
-      watchTitle();
     } else if (Object.hasOwn(INSIDE, kind ?? '')) {
       if (!me()) return swap('#friends');
       show('social');
       if (INSIDE[kind](about) === false) return swap('#friends');
-      watchTitle();
     } else if (hash === 'settings') {
       await openSettings();
       if (mine === turn) show('settings');
     } else {
       await openLog();
-      if (mine === turn) { show('log', { keep: true }); playLog(); }
+      if (mine === turn) { show('log', { keep: true }); }
     }
     if (mine === turn && !found) swap('#');
   } catch (error) {
@@ -184,8 +176,15 @@ for (const button of document.querySelectorAll('[data-back]')) button.addEventLi
 for (const button of document.querySelectorAll('[data-history]')) button.addEventListener('click', () => { if (steps > 0) history.back(); else location.hash = 'friends'; });
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 addEventListener('hashchange', route);
+if (!OPEN) {
+  // Progress stands in for friends.
+  const tab = $('tabs').querySelector('[data-tab=friends]');
+  Object.assign(tab, { href: '#progress', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 15l3.5-4 3 2.5L20 7"/></svg>Progress' });
+  tab.dataset.tab = 'progress';
+  $('settingsAccount').hidden = $('footFriends').hidden = true;
+}
 route();
-peek();
+if (OPEN) peek();
 
 // ---------- Offline use ----------
 

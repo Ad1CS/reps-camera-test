@@ -7,15 +7,13 @@ import { thumb } from './art.js';
 import { exercise as find } from './library.js';
 import { count, formatNumber, settings } from './settings.js';
 import { numbers } from './setlog.js';
-import { avatar, copy, linkRow, load, personRow, postCard, press, say, section, symbol } from './social.js';
+import { copy, linkRow, load, personRow, postCard, press, say, section, symbol } from './social.js';
 import { more, rank, showNews } from './friends.js';
 import { editPost, forgetPost } from './share.js';
 
 const button = (textContent, onclick, className = 'small') => make('button', { textContent, onclick, className });
-const page = (title, { action = null, heading = title } = {}) => {
-  $('social').querySelector('.nav > b').textContent = title;
-  $('social').querySelector('h1').textContent = heading;
-  $('social').querySelector('h1').hidden = !heading;
+const page = (title, { action = null } = {}) => {
+  $('social').querySelector('h1').textContent = title;
   $('socialAction').replaceChildren(...(action ? [action] : []));
   $('commentForm').hidden = true;
   $('socialBody').replaceChildren();
@@ -28,7 +26,7 @@ const names = list => list.length < 3 ? list.join(' and ') : `${list.slice(0, 2)
 
 let current = null;
 export function openPost(id) {
-  const body = page('Workout', { heading: '' });
+  const body = page('Workout');
   current = null;
   load(body, () => ask('GET', `/posts/${id}`), data => { current = data; drawPost(body); });
 }
@@ -44,7 +42,7 @@ function drawPost(body) {
 }
 function comment(item) {
   const may = item.by.id === me()?.id || current.post.by.id === me()?.id;
-  const node = make('li', {}, make('a', { href: `#person-${item.by.id}` }, avatar(item.by)), make('div', {}, make('p', {}, make('b', { textContent: item.by.name }), make('span', { textContent: ago(item.at) }), ...(may ? [button('Delete', async event => {
+  const node = make('li', {}, make('div', {}, make('p', {}, make('a', { href: `#person-${item.by.id}` }, make('b', { textContent: item.by.name })), make('span', { textContent: ago(item.at) }), ...(may ? [button('Delete', async event => {
     if (!await confirm('Delete this comment?', '', 'Delete')) return;
     if (await press(event.target, () => ask('DELETE', `/comments/${item.id}`))) node.remove();
   }, 'quiet')] : [])), make('p', { textContent: item.text })));
@@ -72,17 +70,17 @@ $('commentText').addEventListener('input', ({ target }) => { target.style.height
 // ---------- One person ----------
 
 export function openPerson(id) {
-  const body = page('', { heading: '' });
+  const body = page('');
   load(body, () => ask('GET', `/people/${id}`), data => drawPerson(body, data));
 }
 function drawPerson(body, { person, relation, totals, days, best, friends }) {
   const mine = relation === 'me', open = mine || relation === 'friend', again = () => openPerson(person.id);
-  $('social').querySelector('.nav > b').textContent = person.name;
+  $('social').querySelector('h1').textContent = person.name;
   $('socialAction').replaceChildren(...(mine ? [make('a', { className: 'text', href: '#account', textContent: 'Account' })] : []));
   const act = (text, method, path, className) => button(text, async event => { if (await press(event.target, () => ask(method, path))) again(); }, className), friend = `/people/${person.id}/friend`;
   const row = weeksInARow(days ?? []), list = make('div', { className: 'feed' });
-  body.replaceChildren(make('div', { className: 'profile' }, avatar(person), make('h1', { textContent: person.name }), make('p', { textContent: open ? `On Reps since ${new Date(person.joined).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}` : 'A friend of a friend' })),
-    ...(open ? [make('dl', { className: 'stats three' }, ...numbers([[formatNumber(totals.workouts), totals.workouts === 1 ? 'workout' : 'workouts'], [row, row === 1 ? 'week in a row' : 'weeks in a row'], [friends, friends === 1 ? 'friend' : 'friends']]))] : []),
+  body.replaceChildren(make('section', { className: 'profile part' }, make('p', { textContent: open ? `On Reps since ${new Date(person.joined).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}` : 'A friend of a friend' }),
+      ...(open ? [make('dl', { className: 'stats three' }, ...numbers([['Workouts', formatNumber(totals.workouts)], ['Weeks in a row', row], ['Friends', friends]]))] : [])),
     ...(relation === 'mutual' ? [make('div', { className: 'stack' }, act('Add friend', 'POST', friend, 'button'))] : []),
     ...(relation === 'asks' ? [make('div', { className: 'stack' }, act('Accept as friend', 'POST', friend, 'button'), act('Decline', 'DELETE', friend, 'button plain'))] : []),
     ...(relation === 'asked' ? [make('div', { className: 'stack' }, make('p', { className: 'note', textContent: `${person.name} hasn’t answered yet.` }), act('Take back the request', 'DELETE', friend, 'button plain'))] : []),
@@ -115,7 +113,7 @@ function drawPeople(body, { friends, asks, asked, blocked, known }) {
     section(friends.length ? count(friends.length, 'friend') : 'No friends yet', ...(friends.length ? friends.map(person => personRow(person, person.last ? `Last workout: ${lower(shortDay(person.last))}` : 'No workouts shared yet')) : [make('p', { className: 'note', textContent: 'Send an invite to someone you train with. They join with their name, nothing else.' })])),
     ...(known.length ? [section('Friends of friends', ...known.map(person => personRow(person, `${count(person.common, 'friend')} in common`, quick('Add', 'POST', `/people/${person.id}/friend`))))] : []),
     ...(asked.length ? [section('Waiting for an answer', ...asked.map(person => personRow(person, '', quick('Take back', 'DELETE', `/people/${person.id}/friend`, 'small grey'))))] : []),
-    ...(blocked.length ? [section('Blocked', ...blocked.map(person => make('div', { className: 'person' }, make('span', {}, avatar(person), make('b', { textContent: person.name })), quick('Unblock', 'DELETE', `/people/${person.id}/block`, 'small grey'))))] : []),
+    ...(blocked.length ? [section('Blocked', ...blocked.map(person => make('div', { className: 'person' }, make('b', { textContent: person.name }), quick('Unblock', 'DELETE', `/people/${person.id}/block`, 'small grey'))))] : []),
     make('div', { className: 'stack end' }, make('a', { className: 'button plain', href: `#person-${me().id}`, textContent: 'Your profile' })));
 }
 
@@ -151,7 +149,7 @@ export function openNews() {
     const answer = (person, text, method, className) => button(text, async event => { if (await press(event.target, () => ask(method, `/people/${person.id}/friend`))) openNews(); }, className);
     const texts = { kudos: item => `gave you kudos for ${item.title}`, comment: item => `commented on ${item.title}: ${item.text}`, friend: () => 'is your friend now' };
     body.replaceChildren(...asks.map(person => personRow(person, 'wants to be your friend', answer(person, 'Decline', 'DELETE', 'small grey'), answer(person, 'Accept', 'POST'))),
-      ...news.map(item => make('a', { className: `person news${item.at > seen ? ' fresh' : ''}`, href: item.post ? `#post-${item.post}` : `#person-${item.id}` }, avatar(item), make('span', {}, make('b', { textContent: item.name }), ` ${texts[item.kind](item)}`), make('small', { textContent: ago(item.at) }))),
+      ...news.map(item => make('a', { className: `person news${item.at > seen ? ' fresh' : ''}`, href: item.post ? `#post-${item.post}` : `#person-${item.id}` }, make('span', {}, make('b', { textContent: item.name }), ` ${texts[item.kind](item)}`), make('small', { textContent: ago(item.at) }))),
       ...(asks.length || news.length ? [] : [make('p', { className: 'nothing', textContent: 'Kudos, comments and requests show up here.' })]));
     showNews(asks.length);
     ask('POST', '/news/seen', {}).catch(() => {});

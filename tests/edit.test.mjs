@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addRep, defaultTrim, heaviest, moveTrim, removeRep, totals, weekStart } from '../edit.js';
+import { addRep, defaultTrim, heaviest, moveTrim, removeRep, weekStart } from '../edit.js';
 
 const reps = [{ start: 2, hard: 3, end: 4 }, { start: 6, hard: 7, end: 8 }];
 const ordered = list => list.every((rep, i) => rep.start < rep.end && (!i || rep.start >= list[i - 1].end));
@@ -29,11 +29,9 @@ test('Weeks start on Monday', () => {
   assert.equal(new Date(weekStart(new Date(2026, 11, 28, 15))).getDate(), 28); // a Monday
   assert.equal(new Date(weekStart(new Date(2027, 0, 3, 23))).getDate(), 28);   // the Sunday after
 });
-test('Totals and heaviest sets, across units', () => {
+test('Heaviest sets, across units', () => {
   const make = (exercise, weight, unit, n) => ({ exercise, weight, unit, reps: Array(n).fill(reps[0]) });
   const sets = [make('squat', 100, 'kg', 5), make('squat', 225, 'lb', 3), make('squat', 100, 'kg', 8), make('curl', 0, 'kg', 9), make(null, 500, 'kg', 1)];
-  assert.deepEqual(totals(sets.slice(0, 1), 'kg'), { sets: 1, reps: 5, volume: 500 });
-  assert.deepEqual(totals([make('squat', 100, 'lb', 10)], 'kg').volume, 454);
   assert.deepEqual(heaviest(sets), [sets[1]]);
   assert.deepEqual(heaviest([sets[0], sets[2]]), [sets[2]]);
 });

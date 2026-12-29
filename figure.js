@@ -1,7 +1,7 @@
-// Draws the body and the equipment in 3D, lit like in a studio. WebGL 2.
+// Draws the body and the equipment in 3D, as a flat ink drawing. WebGL 2.
 //
-// It can also draw flat with ink outlines, for tools/draw-exercises.mjs: everything is then drawn twice, the second
-// time slightly larger, inside out and in ink. What sticks out around the edges becomes the outline.
+// Everything is drawn twice, the second time slightly larger, inside out and in ink. What sticks out around the edges
+// becomes the outline. The lamps in the shaders are for a lit version, they're off when light starts with 0.
 import { BODY } from './body-map.js';
 import { look } from './figure-camera.js';
 import { Skeleton, add, norm, sub } from './pose.js';
@@ -176,13 +176,14 @@ export function readBody(data) {
 }
 
 /**
+ * Ink on white, with the working muscles in green: `red` is the main one and `pink` the others, as the shaders call them.
  * light: how strong the lamps are, how dark the lines between the muscles and on the equipment, and the bright rim.
  * outline: thickness of the ink outline, 1 for normal.
  */
-export const STUDIO = {
-  ink: [0.2, 0.21, 0.24], paper: [0.87, 0.88, 0.9], cloth: [0.2, 0.21, 0.235], metal: [0.74, 0.76, 0.8], pad: [0.17, 0.18, 0.2],
-  plate: [0.15, 0.155, 0.17], dumbbell: [0.15, 0.155, 0.17], kettlebell: [0.15, 0.155, 0.17],
-  red: [0.92, 0.2, 0.17], pink: [0.95, 0.58, 0.53], light: [1, 0.3, 0.5, 0.08], outline: 0,
+export const INK = {
+  ink: [0.08, 0.125, 0.106], paper: [1, 1, 1], cloth: [0.87, 0.895, 0.88], metal: [1, 1, 1], pad: [0.95, 0.96, 0.955],
+  plate: [1, 1, 1], dumbbell: [1, 1, 1], kettlebell: [1, 1, 1],
+  red: [0.27, 0.62, 0.47], pink: [0.76, 0.89, 0.83], light: [0, 0.9, 1, 0], outline: 1,
 };
 
 export class Figure {

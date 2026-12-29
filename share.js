@@ -3,6 +3,7 @@ import { $, make } from './dom.js';
 import { ask, markShared, me, sharedKeys, sharedSets } from './account.js';
 import { collect, postId } from './friends-data.js';
 import { count } from './settings.js';
+import { OPEN } from './server.js';
 import { say } from './social.js';
 import { past } from './workouts.js';
 import * as store from './store.js';
@@ -71,7 +72,7 @@ export async function shareWorkout(key) {
 /** Sets up a button for sharing a workout. It leads to the post once everything in it is shared. */
 export async function shareButton(button, key) {
   const data = collect(key, await store.all(), past()), sets = data ? size(data.groups) : 0, shared = me() ? sharedSets(key) : 0;
-  button.hidden = !sets;
+  button.hidden = !sets || !OPEN;
   button.textContent = !shared ? 'Share with friends' : shared === sets ? 'See post' : 'Update post';
   button.onclick = async () => {
     button.disabled = true;

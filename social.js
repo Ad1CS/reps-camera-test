@@ -1,11 +1,10 @@
 // The pieces that all pages about friends are made of: loading, people, workouts, and short messages.
 import { $, arrow, make, swap } from './dom.js';
 import { ask, me } from './account.js';
-import { thumb } from './art.js';
-import { bodyPicture } from './body-picture.js';
-import { bestsOf, exerciseName, initials, liftText, musclesOf, setsText } from './friends-data.js';
-import { MUSCLES, exercise as find } from './library.js';
-import { clock, convert, count, formatNumber, settings } from './settings.js';
+import { shape } from './shape.js';
+import { bestsOf, exerciseName, inWords, liftText, statsOf } from './friends-data.js';
+import { exercise as find } from './library.js';
+import { count, formatNumber, settings } from './settings.js';
 import { numbers } from './setlog.js';
 import { dayName } from './log.js';
 
@@ -62,10 +61,9 @@ export async function copy(text, done) {
 
 // ---------- People ----------
 
-export const avatar = ({ name }) => { const box = make('span', { className: 'avatar', textContent: initials(name) }); box.setAttribute('aria-hidden', 'true'); return box; };
 export const nameFor = person => person.id === me()?.id ? 'You' : person.name;
-/** A row with somebody's picture, name and a line below. What comes after stands on the right. */
-export const personRow = (person, text, ...more) => make('div', { className: 'person' }, make('a', { href: `#person-${person.id}` }, avatar(person), make('span', {}, make('b', { textContent: person.name }), ...(text ? [make('span', { textContent: text })] : []))), ...more);
+/** A row with somebody's name and a line below. What comes after stands on the right. */
+export const personRow = (person, text, ...more) => make('div', { className: 'person' }, make('a', { href: `#person-${person.id}` }, make('b', { textContent: person.name }), ...(text ? [make('span', { textContent: text })] : [])), ...more);
 export const section = (title, ...nodes) => make('section', { className: 'block' }, make('h2', { textContent: title }), ...nodes);
 export const linkRow = (href, text) => make('a', { className: 'row', href }, make('span', { textContent: text }), arrow());
 
@@ -77,7 +75,7 @@ const time = at => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric',
 function kudos(post) {
   const button = make('button', { className: 'kudos' }), mine = post.by.id === me()?.id;
   const show = () => {
-    button.replaceChildren(symbol('kudos'), make('span', { textContent: post.kudos ? formatNumber(post.kudos) : 'Kudos' }));
+    button.replaceChildren(symbol('kudos'), make('span', { textContent: post.kudos ? count(post.kudos, 'kudos', 'kudos') : mine ? 'No kudos yet' : 'Give kudos' }));
     button.setAttribute('aria-pressed', post.liked);
     button.setAttribute('aria-label', mine ? `${count(post.kudos, 'kudos', 'kudos')}, see who` : `Give kudos, ${post.kudos} so far`);
   };
@@ -92,35 +90,25 @@ function kudos(post) {
   return button;
 }
 
-function scene(post) {
-  const [main, others] = musclesOf(post.groups), image = make('img', { alt: main.length ? `Trained: ${main.map(muscle => MUSCLES[muscle].toLowerCase()).join(', ')}` : '', width: 520, height: 420 });
-  bodyPicture(main, others).then(url => { if (url) image.src = url; else image.closest('.scene')?.remove(); });
-  image.addEventListener('load', () => image.classList.add('ready'));
-  return image;
-}
-
 const bestNames = { weight: 'Heaviest yet', time: 'Longest yet', reps: 'Most reps yet' };
-function setLines({ exercise, sets }) {
-  const timed = sets.some(set => set.seconds);
-  return make('section', { className: 'lift' }, make('a', { href: find(exercise) ? `#exercise-${exercise}` : '#exercises' }, thumb(find(exercise)), make('b', { textContent: exerciseName(exercise) })),
-    make('ol', {}, ...sets.map((set, i) => make('li', {}, make('span', { textContent: i + 1 }), make('b', { textContent: liftText(set, settings.unit) }), ...(set.best ? [make('em', { textContent: bestNames[set.best] })] : []), ...(set.filmed ? [symbol('camera', timed ? 'Timed by the camera' : 'Counted by the camera')] : [])))));
-}
+/** Every exercise with all of its sets. New bests are red and say so, filmed ones have a camera. */
+const setLines = groups => make('dl', { className: 'all-sets' }, ...groups.flatMap(({ exercise, sets }) => [
+  make('dt', {}, find(exercise) ? make('a', { href: `#exercise-${exercise}`, textContent: exerciseName(exercise) }) : exerciseName(exercise)),
+  make('dd', {}, ...sets.map(set => make('span', { className: set.best ? 'best' : '' }, liftText(set, settings.unit), ...(set.filmed ? [symbol('camera', set.seconds ? 'Timed by the camera' : 'Counted by the camera')] : []), ...(set.best ? [make('small', { textContent: bestNames[set.best] })] : []))))]));
 
 /** A workout in the feed, or with all of its sets when `whole`. */
 export function postCard(post, { whole = false } = {}) {
-  const open = `#post-${post.id}`, bests = bestsOf(post.groups), shown = post.groups.slice(0, post.groups.length > 4 ? 3 : 4), volume = Math.round(convert(post.kilos, 'kg', settings.unit));
-  const stats = [[post.sets, post.sets === 1 ? 'set' : 'sets'], volume ? [formatNumber(volume), `${settings.unit} lifted`] : post.reps ? [post.reps, post.reps === 1 ? 'rep' : 'reps'] : [clock(post.groups.flatMap(({ sets }) => sets).reduce((sum, set) => sum + set.seconds, 0)), 'time'], ...(post.minutes ? [[post.minutes, post.minutes === 1 ? 'minute' : 'minutes']] : [])];
-  const title = make(whole ? 'h1' : 'h2', whole ? { textContent: post.title } : {});
+  const open = `#post-${post.id}`, bests = bestsOf(post.groups), title = make('h2', whole ? { textContent: post.title } : {});
   if (!whole) title.append(make('a', { href: open, textContent: post.title }));
-  const talk = make('a', { className: 'talk', href: open }, symbol('comment'), make('span', { textContent: post.comments ? formatNumber(post.comments) : 'Comment' }));
-  talk.setAttribute('aria-label', post.comments ? count(post.comments, 'comment') : 'Write a comment');
+  const talk = make('a', { className: 'talk', href: open }, symbol('comment'), make('span', { textContent: post.comments ? count(post.comments, 'comment') : 'Comment' }));
+  if (!post.comments) talk.setAttribute('aria-label', 'Write a comment');
+  const picture = shape(post.groups, { words: inWords(post.groups, settings.unit) });
   return make('article', { className: 'post' },
-    make('header', {}, personRow(post.by, `${dayName(post.at)}, ${time(post.at)}`)),
+    make('header', {}, make('a', { href: `#person-${post.by.id}` }, make('b', { textContent: post.by.name })), make('span', { textContent: `${dayName(post.at)}, ${time(post.at)}` })),
     title, ...(post.note ? [make('p', { className: 'words', textContent: post.note })] : []),
-    make(whole ? 'div' : 'a', { className: 'scene', ...(whole ? {} : { href: open, tabIndex: -1 }) }, scene(post)),
-    make('dl', { className: 'stats three' }, ...numbers(stats)),
-    ...(bests.length ? [make('p', { className: 'bests' }, symbol('best'), make('span', { textContent: bests.length === 1 ? `Personal best: ${exerciseName(bests[0].exercise).toLowerCase()}, ${liftText(bests[0], settings.unit).replaceAll(' ', '\u00a0')}` : `${bests.length} personal bests` }))] : []),
-    ...(whole ? post.groups.map(setLines) : [make('dl', { className: 'lines' }, ...shown.map(({ exercise, sets }) => make('div', {}, make('dt', { textContent: exerciseName(exercise) }), make('dd', { textContent: setsText(sets, settings.unit) }))),
-      ...(post.groups.length > shown.length ? [make('div', {}, make('dt', { className: 'rest-of', textContent: `and ${post.groups.length - shown.length} more` }))] : []))]),
-    make('footer', {}, kudos(post), talk));
+    whole ? picture : make('a', { href: open, tabIndex: -1 }, picture),
+    make('dl', { className: 'stats three' }, ...numbers(statsOf(post.groups, settings.unit, post.minutes))),
+    ...(bests.length && !whole ? [make('p', { className: 'bests', textContent: bests.length === 1 ? `New best: ${exerciseName(bests[0].exercise).toLowerCase()}, ${liftText(bests[0], settings.unit).replaceAll(' ', '\u00a0')}` : `${bests.length} new bests` })] : []),
+    ...(whole ? [setLines(post.groups)] : []),
+    make('footer', { className: 'acts' }, kudos(post), talk));
 }

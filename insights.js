@@ -58,12 +58,12 @@ export function records(set, all) {
   return found;
 }
 
-/** Which days of this week were trained: seven lists of sets, Monday first. */
-export function week(sets, now = Date.now()) {
-  const start = weekStart(now), days = Array.from({ length: 7 }, () => []);
+/** The sets of the last seven days, one list for each day, today last. */
+export function lastDays(sets, now = Date.now()) {
+  const days = Array.from({ length: 7 }, () => []), today = new Date(now).setHours(0, 0, 0, 0);
   for (const set of sets) {
-    const day = Math.round((new Date(set.createdAt).setHours(0, 0, 0, 0) - start) / DAY);
-    if (day >= 0 && day < 7) days[day].push(set);
+    const ago = Math.round((today - new Date(set.createdAt).setHours(0, 0, 0, 0)) / DAY);
+    if (ago >= 0 && ago < 7) days[6 - ago].push(set);
   }
   return days;
 }

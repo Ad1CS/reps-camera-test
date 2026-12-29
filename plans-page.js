@@ -28,8 +28,8 @@ export async function openWorkouts() {
   // Your own workouts count too, once there are enough of them to choose from.
   const best = suggest(own.length > 1 ? own : workouts.PLANS.filter(plan => MAIN.includes(plan.id)), sets);
   const state = tired(sets), rested = best ? parts(best.items).filter(muscle => !(state[muscle]?.level > 0.3)) : [];
-  $('today').replaceChildren(...(best ? [make('a', { className: 'card', href: `#workout-${best.id}` },
-    make('span', {}, make('small', { textContent: 'Today' }), make('b', { textContent: best.name }),
+  $('today').replaceChildren(...(best ? [make('a', { className: 'next-up', href: `#workout-${best.id}` },
+    make('span', {}, make('small', { textContent: 'Next up' }), make('b', { textContent: best.name }),
       make('span', { textContent: !sets.length ? 'A good place to start.' : rested.length ? `Your ${words(rested.slice(0, 3).map(muscle => MUSCLES[muscle].toLowerCase()))} ${rested.length > 1 || /s$/.test(rested[0]) ? 'are' : 'is'} rested.` : 'The most rested muscles you have.' })),
     thumb(find(best.items[0].exercise)))] : []));
   $('mine').replaceChildren(...(own.length ? own.map(row) : [make('p', { className: 'note', textContent: 'Make your own, or open a plan and change it.' })]));
@@ -41,7 +41,7 @@ export async function openWorkout(id) {
   current = workouts.byId(id);
   if (!current) return false;
   const sets = await store.all(), page = $('workout'), mine = workouts.own().some(item => item.id === id);
-  page.querySelector('h1').textContent = page.querySelector('.nav > b').textContent = current.name;
+  page.querySelector('h1').textContent = current.name;
   $('workoutAbout').textContent = `${current.about ? `${current.about} ` : ''}About ${workouts.minutes(current.items)} minutes.`;
   $('workoutEdit').textContent = mine ? 'Edit' : 'Change';
   $('workoutItems').replaceChildren(...current.items.map(item => {
@@ -79,7 +79,7 @@ export function openEdit(id) {
   if (id !== 'new' && !from) return false;
   const mine = from && workouts.own().some(item => item.id === id);
   draft = { id: mine ? from.id : `own-${Date.now()}`, name: from ? mine ? from.name : `My ${from.name.toLowerCase()}` : '', items: structuredClone(from?.items ?? []) };
-  $('edit').querySelector('.nav > b').textContent = mine ? 'Edit workout' : 'New workout';
+  $('edit').querySelector('h1').textContent = mine ? 'Edit workout' : 'New workout';
   $('editName').value = draft.name;
   $('editDelete').hidden = !mine;
   showItems();

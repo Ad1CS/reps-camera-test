@@ -1,7 +1,7 @@
-// The moving figure: plays an exercise or a victory pose, turns when dragged, pauses when tapped. There is only one,
+// The moving figure: plays an exercise, turns when dragged, pauses when tapped. There is only one,
 // and it moves from screen to screen, because every WebGL picture costs a phone a lot of memory.
-import { Figure, STUDIO, loadBody } from './figure.js';
-import { MOTIONS, POSES, fit, frameAt, position } from './motions.js';
+import { Figure, INK, loadBody } from './figure.js';
+import { MOTIONS, fit, frameAt, position } from './motions.js';
 import { lowersFirst } from './movements.js';
 
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>';
@@ -34,16 +34,6 @@ class Player {
     const rises = motion && exercise.movement === 'hinge' && motion.body(1).hips[1] > motion.body(0).hips[1] + 0.05;
     return this.#show(holder, { motion, controls, onReady, muscles: [[exercise.muscle], exercise.others], lowers: lowersFirst(exercise.movement) && !rises,
       label: `How to do a ${exercise.name.toLowerCase()}. Use the left and right arrow keys to see it from another side.` });
-  }
-
-  /** Stands and turns from the front to the back, with the trained muscles in red. */
-  stand(holder, main, others, label, onReady) {
-    return this.#show(holder, { motion: POSES.stand, controls: false, onReady, muscles: [main, others], posing: true, label });
-  }
-
-  /** Shows off the muscles that worked. */
-  flex(holder, exercise, onReady) {
-    return this.#show(holder, { motion: POSES.flex, controls: false, onReady, muscles: [[exercise.muscle], exercise.others], posing: true, label: 'The muscles this exercise trains' });
   }
 
   async #show(holder, scene) {
@@ -137,7 +127,6 @@ class Player {
     this.swing = swing;
     this.entered = 1;
     // Someone who turns it themself doesn't want it to turn on its own as well.
-    if (this.scene?.motion.turns) this.playing = false;
     this.holder.dispatchEvent(new CustomEvent('turned'));
     if (this.scene && !this.loop) this.#draw();
   }
@@ -154,15 +143,15 @@ class Player {
 
   #draw() {
     if (!this.figure || !this.canvas.width) return;
-    const { body, canvas } = this, { motion, lowers, posing } = this.scene, [turn, tilt] = motion.view;
+    const { body, canvas } = this, { motion, lowers } = this.scene, [turn, tilt] = motion.view;
     // It turns into place once when the page opens.
-    const arrive = still.matches || posing ? 0 : (1 - this.entered) ** 3 * 50, view = turn + this.swing + arrive + (motion.turns?.(this.phase) ?? 0);
+    const arrive = still.matches ? 0 : (1 - this.entered) ** 3 * 50, view = turn + this.swing + arrive;
     if (this.camera?.turn !== view) this.camera = fit({ ...motion, view: [view, tilt] }, body.skeleton, canvas.width / canvas.height);
-    const { t, doing } = posing || motion.cycle ? { t: this.phase, doing: motion.holds ? 'hold on' : 'pose' } : position(this.phase, { lowers, quick: motion.quick });
+    const { t, doing } = motion.cycle ? { t: this.phase, doing: motion.holds ? 'hold on' : 'pose' } : position(this.phase, { lowers, quick: motion.quick });
     this.#tell(doing);
-    // Working muscles glow while they lift.
+    // Working muscles darken while they lift.
     this.glow = (this.glow ?? 0) + ((doing === 'lift' || doing === 'hold' ? 1 : 0) - (this.glow ?? 0)) * 0.12;
-    const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), colours = { ...STUDIO, red: mix(STUDIO.red, [1, 0.24, 0.16], this.glow) };
+    const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), colours = { ...INK, red: mix(INK.red, [0.05, 0.42, 0.28], this.glow) };
     const frame = frameAt(motion, t, body.skeleton, this.phase, doing === 'lower' ? 1 : 0);
     this.figure.draw(frame, frame.things, this.camera, colours, (this.sharp ?? 1) * 1.5);
   }

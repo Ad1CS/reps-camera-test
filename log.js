@@ -1,93 +1,101 @@
-// The training log: this week at a glance, then every workout with its videos.
+// The training log: the last seven days at a glance, then every workout with its shape, its numbers and its videos.
 import { $, make } from './dom.js';
-import { MUSCLES, exercise as find } from './library.js';
-import { thumb } from './art.js';
-import { count, formatNumber, settings } from './settings.js';
+import { exercise as find } from './library.js';
+import { count, settings } from './settings.js';
 import { numbers, setText } from './setlog.js';
+import { inWords, nameOf, statsOf, toGroups } from './friends-data.js';
 import { past } from './workouts.js';
 import { me } from './account.js';
 import { sharePill } from './share.js';
-import { totals, weekStart } from './edit.js';
-import { records, streak, week as daysOf } from './insights.js';
-import { figure } from './player.js';
+import { shape } from './shape.js';
+import { lastDays, records, streak } from './insights.js';
 import * as store from './store.js';
 
-const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4.5 4.5L19 7.5"/></svg>';
-let pictures = [], trained = [[], []];
+const PAGE = 12, DAY = 86_400_000;
+let pictures = [], shown = PAGE;
+/** The workouts whose sets are unfolded. They stay that way when you come back. */
+const open = new Set();
 
 export function dayName(time) {
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(time).setHours(0, 0, 0, 0)) / 86_400_000);
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(time).setHours(0, 0, 0, 0)) / DAY);
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
   const date = new Date(time), thisYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...(thisYear ? {} : { year: 'numeric' }) });
+  return date.toLocaleDateString(undefined, { weekday: 'long', ...(days < 7 ? {} : { day: 'numeric', month: 'long' }), ...(thisYear || days < 7 ? {} : { year: 'numeric' }) });
 }
 
-function clip(set, best) {
-  const link = make('a', { href: `#set-${set.id}`, className: set.video === false ? 'plain' : '' });
-  link.setAttribute('aria-label', `Set: ${setText(set)}${best ? ', a personal best' : ''}`);
+/** A set with a video, as a small picture. */
+function clip(set) {
+  const link = make('a', { href: `#set-${set.id}` });
+  link.setAttribute('aria-label', `Video: ${find(set.exercise)?.name ?? 'set'}, ${setText(set)}`);
   if (set.thumb) {
     const url = URL.createObjectURL(set.thumb);
     pictures.push(url);
     link.append(make('img', { src: url, alt: '' }));
   }
-  if (best) link.append(make('em', { textContent: 'Best' }));
   link.append(make('span', { textContent: setText(set) }));
   return link;
 }
 
-/** The seven days, with the trained ones ticked. */
-function showDays(days) {
-  const today = (new Date().getDay() + 6) % 7, name = (i, weekday) => new Date(2024, 0, i + 1).toLocaleDateString(undefined, { weekday });
-  $('days').replaceChildren(...days.map((sets, i) => {
-    const day = make('li', { className: `${sets.length ? 'on' : ''} ${i === today ? 'today' : ''}` }, make('i', { innerHTML: sets.length ? CHECK : '' }), name(i, 'narrow'));
-    day.setAttribute('aria-label', `${name(i, 'long')}: ${sets.length ? count(sets.length, 'set') : 'no sets'}`);
+/** Every set with its weight, grouped by exercise. Each leads to its own page. */
+export function setList(sets, all) {
+  return make('dl', { className: 'all-sets' }, ...[...group(sets, set => find(set.exercise)?.id ?? '')].flatMap(([id, list]) => [
+    make('dt', {}, id ? make('a', { href: `#exercise-${id}`, textContent: find(id).name }) : 'Unknown exercise'),
+    chips(list, all)]));
+}
+export const chips = (sets, all) => make('dd', {}, ...sets.map(set => {
+  const best = records(set, all).length > 0, link = make('a', { href: `#set-${set.id}`, className: best ? 'best' : '', textContent: setText(set) });
+  if (best) link.setAttribute('aria-label', `${setText(set)}, a personal best`);
+  return link;
+}));
+
+function card({ id, workout, sets }, all) {
+  const inOrder = [...sets].reverse(), groups = toGroups(inOrder, all), clips = inOrder.filter(set => set.video !== false), at = inOrder[0].createdAt;
+  const title = make('h2'), name = workout?.name ?? nameOf(sets), minutes = workout ? Math.max(1, Math.round((workout.ended - workout.id) / 60_000)) : 0;
+  title.append(workout ? make('a', { href: `#finished-${workout.id}`, textContent: name }) : name);
+  const node = make('article', { className: 'day' }, make('header', {}, make('b', { textContent: dayName(at) }), make('span', { textContent: minutes ? `${minutes} min` : '' })), title);
+  if (groups.length) node.append(shape(groups, { words: inWords(groups, settings.unit) }), make('dl', { className: 'stats three' }, ...numbers(statsOf(groups, settings.unit))));
+  if (clips.length) node.append(make('div', { className: 'clips' }, ...clips.map(clip)));
+
+  const holder = make('div'), toggle = make('button');
+  const draw = () => { const on = open.has(id); toggle.textContent = on ? 'Hide sets' : 'Show sets'; toggle.setAttribute('aria-expanded', on); holder.replaceChildren(...(on ? [setList(inOrder, all)] : [])); };
+  toggle.addEventListener('click', () => { if (!open.delete(id)) open.add(id); draw(); });
+  draw();
+  // For a week, a workout or the other sets of a day can still be shared from here.
+  const key = workout ? `workout-${workout.id}` : `day-${new Date(at).setHours(0, 0, 0, 0)}`;
+  node.append(holder, make('footer', { className: 'acts' }, toggle, ...(me() && Date.now() - at < 7 * DAY && groups.length ? [sharePill(key)] : [])));
+  return node;
+}
+
+function showWeek(sets, sessions) {
+  const days = lastDays(sets), most = Math.max(...days.map(list => list.length), 1), recent = sessions.filter(({ sets: [last] }) => days.some(list => list.includes(last))).length, row = streak(sets), now = new Date();
+  $('weekText').replaceChildren(...(recent ? [make('b', { textContent: count(recent, 'workout') }), ` in the last seven days${row > 1 ? `, ${row} weeks in a row` : ''}`] : ['No workouts in the last seven days. The last one was ', make('b', { textContent: dayName(sets[0].createdAt) })]));
+  $('days').replaceChildren(...days.map((list, i) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i), bar = make('i');
+    bar.style.height = `${list.length ? 10 + 34 * list.length / most : 2}px`;
+    const day = make('li', { className: list.length ? i === 6 ? 'now' : 'on' : '' }, bar, make('span', { textContent: date.toLocaleDateString(undefined, { weekday: 'narrow' }) }));
+    day.setAttribute('aria-label', `${date.toLocaleDateString(undefined, { weekday: 'long' })}: ${list.length ? count(list.length, 'set') : 'no sets'}`);
     return day;
   }));
 }
 
 export async function openLog() {
-  const sets = await store.all();
+  const all = await store.all();
   pictures.forEach(URL.revokeObjectURL);
   pictures = [];
-  $('empty').hidden = sets.length > 0;
-  $('week').hidden = $('heroStats').hidden = !sets.length;
+  $('empty').hidden = all.length > 0;
+  $('week').hidden = !all.length;
 
-  const week = sets.filter(set => set.createdAt >= weekStart(Date.now())), row = streak(sets);
-  const { reps, volume } = totals(week, settings.unit), done = week.map(set => find(set.exercise)).filter(Boolean);
-  trained = [[...new Set(done.map(item => item.muscle))], [...new Set(done.flatMap(item => item.others))]];
-  $('hero').querySelector('h1').textContent = sets.length ? 'This week' : 'No sets yet';
-  $('heroText').textContent = sets.length && !week.length ? `Last workout: ${dayName(sets[0].createdAt)}` : '';
-  $('heroStats').replaceChildren(...numbers([[week.length, week.length === 1 ? 'set' : 'sets'],
-    ...(week.length ? [[formatNumber(reps), reps === 1 ? 'rep' : 'reps']] : []), ...(volume ? [[formatNumber(volume), `${settings.unit} lifted`]] : []), ...(row > 1 ? [[row, 'weeks in a row']] : [])]));
-  showDays(daysOf(sets));
-
-  const days = group(sets, set => new Date(set.createdAt).toDateString()), best = new Set(sets.slice(0, 200).filter(set => records(set, sets).length).map(set => set.id));
-  const names = new Map(past().map(workout => [workout.id, workout]));
-  $('history').replaceChildren(...[...days.values()].map(day => {
-    const workouts = [...new Set(day.map(set => set.workout))].filter(id => names.has(id)).map(id => make('a', { className: 'did', href: `#finished-${id}`, textContent: names.get(id).name }));
-    const inOrder = [...day].reverse();
-    const byExercise = group(inOrder, set => find(set.exercise)?.id ?? '');
-    return make('section', { className: 'day' },
-      make('header', {}, make('h2', { textContent: dayName(day[0].createdAt) }), make('span', { textContent: count(day.length, 'set') })), ...(workouts.length ? [make('p', { className: 'dids' }, ...workouts)] : []),
-      // Sets that aren't part of a workout can be shared as a day, for a week.
-      ...(me() && Date.now() - day[0].createdAt < 7 * 86_400_000 && day.some(set => !names.has(set.workout)) ? [sharePill(`day-${new Date(day[0].createdAt).setHours(0, 0, 0, 0)}`)] : []),
-      ...[...byExercise.values()].map(list => {
-        const item = find(list[0].exercise);
-        const top = list.reduce((best, set) => set.weight > best.weight || (set.weight === best.weight && (set.seconds ?? set.reps.length) > (best.seconds ?? best.reps.length)) ? set : best);
-        const text = make('span', {}, make('b', { textContent: item?.name ?? 'Unknown exercise' }), make('span', { textContent: list.length > 1 ? `Best: ${setText(top)}` : '' }));
-        return make('div', { className: 'done' },
-          make('a', { href: item ? `#exercise-${item.id}` : `#set-${list[0].id}` }, thumb(item), text),
-          make('div', { className: 'clips' }, ...list.map(set => clip(set, best.has(set.id)))));
-      }));
-  }));
-}
-
-/** The body next to the numbers, with this week's muscles in red. */
-export function playLog() {
-  const [main] = trained, label = main.length ? `Trained this week: ${main.map(muscle => MUSCLES[muscle].toLowerCase()).join(', ')}` : 'No muscles trained this week';
-  $('heroMove').hidden = false;
-  figure().stand($('heroMove'), ...trained, label, works => { $('heroMove').classList.toggle('ready', works); $('heroMove').hidden = !works; });
+  // Every finished workout, and the other sets of each day together.
+  const finished = new Map(past().map(workout => [workout.id, workout]));
+  const sessions = [...group(all, set => finished.has(set.workout) ? set.workout : `day ${new Date(set.createdAt).toDateString()}`)].map(([id, sets]) => ({ id, workout: finished.get(id), sets }));
+  if (all.length) showWeek(all, sessions);
+  const draw = () => {
+    const more = make('button', { className: 'button plain', textContent: 'Show older workouts' });
+    more.addEventListener('click', () => { shown += PAGE; draw(); });
+    $('history').replaceChildren(...sessions.slice(0, shown).map(session => card(session, all)), ...(sessions.length > shown ? [make('div', { className: 'stack' }, more)] : []));
+  };
+  draw();
 }
 
 function group(list, key) {

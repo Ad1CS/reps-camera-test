@@ -45,7 +45,7 @@ function kettlebell(weight) {
 function stack(weight, unit) {
   const step = unit === 'lb' ? 20 : 10, rows = 12, high = 9, share = weight / step > rows ? weight / step / rows : 1, pin = weight ? Math.max(1, Math.min(rows, Math.ceil(weight / step / share))) : 0;
   const plates = Array.from({ length: rows }, (_, i) => box(108, 6 + i * high, 104, high - 1.6, 1.5, i < pin ? IRON : '#cdd3de')).join('');
-  return picture(box(119, 0, 3, 118, 1, STEEL) + box(198, 0, 3, 118, 1, STEEL) + plates + (pin ? `<g transform="translate(0 ${6 + (pin - 0.58) * high})">${box(160, -1.5, 68, 3, 1.5, '#1463f0')}<circle cx="231" cy="0" r="6.5" fill="#1463f0"/></g>` : ''));
+  return picture(box(119, 0, 3, 118, 1, STEEL) + box(198, 0, 3, 118, 1, STEEL) + plates + (pin ? `<g transform="translate(0 ${6 + (pin - 0.58) * high})">${box(160, -1.5, 68, 3, 1.5, '#0c5a3d')}<circle cx="231" cy="0" r="6.5" fill="#0c5a3d"/></g>` : ''));
 }
 
 const kindOf = item => ({ Barbell: 'barbell', 'Smith machine': 'barbell', Dumbbell: 'dumbbell', Kettlebell: 'kettlebell', Cable: 'stack', Machine: item?.movement === 'legpress' ? 'none' : 'stack' })[item?.gear] ?? (item ? 'none' : 'barbell');

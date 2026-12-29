@@ -2,7 +2,7 @@
 import { JOINTS as J } from './body.js';
 import { MOVEMENTS } from './movements.js';
 
-const BLUE = '#2f7bff', WHITE = '#fff', WRONG = '#ff3b2f', SHADE = 'rgba(0,0,0,.28)', VISIBLE = 0.5;
+const ACCENT = '#3fbf8a', WHITE = '#fff', WRONG = '#ff3b2f', SHADE = 'rgba(0,0,0,.28)', VISIBLE = 0.5;
 const LIMBS = [[23, 25], [24, 26], [25, 27], [26, 28], [11, 13], [12, 14], [13, 15], [14, 16]];
 const TRUNK = [11, 12, 24, 23];
 /** The parts that do the work, by the measurement a movement is counted with. */
@@ -78,7 +78,7 @@ export class BodyArt {
 
     const working = key ? WORKING[key] ?? ARMS : [], has = (list, [a, b]) => list.some(([c, d]) => a === c && b === d);
     const line = ([a, b], style, thick) => { ctx.strokeStyle = style; ctx.lineWidth = thick; ctx.beginPath(); ctx.moveTo(...at(a)); ctx.lineTo(...at(b)); ctx.stroke(); };
-    const limbs = LIMBS.filter(([a, b]) => seen(a) && seen(b)), fill = bone => has(wrong, bone) ? WRONG : has(working, bone) ? BLUE : WHITE;
+    const limbs = LIMBS.filter(([a, b]) => seen(a) && seen(b)), fill = bone => has(wrong, bone) ? WRONG : has(working, bone) ? ACCENT : WHITE;
     const thick = unit * 1.05;
     const trunk = TRUNK.every(seen);
     const box = () => { ctx.beginPath(); TRUNK.forEach((i, k) => k ? ctx.lineTo(...at(i)) : ctx.moveTo(...at(i))); ctx.closePath(); };
@@ -104,7 +104,7 @@ export class BodyArt {
     const { ctx } = this, { trail } = this;
     if (point) trail.push({ x: point.x, y: point.y, at: now });
     while (trail.length && now - trail[0].at > TRAIL_MS) trail.shift();
-    for (const [style, extra] of [[SHADE, 0.55], [BLUE, 0]]) {
+    for (const [style, extra] of [[SHADE, 0.55], [ACCENT, 0]]) {
       ctx.strokeStyle = style;
       for (let i = 1; i < trail.length; i++) {
         const [a, b] = [trail[i - 1], trail[i]], fresh = 1 - (now - b.at) / TRAIL_MS;
@@ -129,7 +129,7 @@ export class BodyArt {
     for (const { at, good } of this.bursts) {
       const t = (now - at) / BURST_MS, out = 1 - (1 - t) ** 3;
       ctx.globalAlpha = 1 - t;
-      ctx.strokeStyle = good ? BLUE : WHITE;
+      ctx.strokeStyle = good ? ACCENT : WHITE;
       ctx.lineWidth = unit * 1.1 * (1 - t * 0.5);
       ctx.beginPath();
       ctx.arc(end.x * width, end.y * height, unit * (2 + 13 * out), 0, Math.PI * 2);

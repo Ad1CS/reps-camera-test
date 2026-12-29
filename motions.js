@@ -1722,29 +1722,6 @@ export const MOTIONS = {
   'sled-push': sled,
 };
 
-// ---------- Standing still ----------
-
-const beat = (t, n = 1) => (1 - Math.cos(t * n * Math.PI * 2)) / 2;
-export const POSES = {
-  /** Shows the front, turns around, shows the back, and turns back again. */
-  stand: {
-    view: [0, 4], lasts: 11_000,
-    turns: phase => phase < 0.36 ? 0 : phase < 0.5 ? 180 * ease((phase - 0.36) / 0.14) : phase < 0.86 ? 180 : 180 + 180 * ease((phase - 0.86) / 0.14),
-    body: t => ({ hips: [0, TALL, 0], pelvis: { lean: 0 }, chest: { lean: -1 - 1.2 * beat(t, 3) }, shrug: 0.004 * beat(t, 3) }),
-    feet: standing(0.16, 0.28),
-    hands: (t, T) => sides(s => ({ at: add(hang(T, s, s * 0.35, 0.05), [0, 0.05, 0]), thumb: [-s * 0.5, 0, 1], elbow: [s * 0.5, 0, -1], open: true })),
-    things: () => [],
-  },
-  /** Both arms up, biceps out, with a little squeeze. */
-  flex: {
-    view: [14, 6], lasts: 3400,
-    body: t => ({ hips: [0, TALL - 0.02 - 0.012 * beat(t, 2), 0], pelvis: { lean: -2, turn: 6 * sin(t * 360) }, chest: { lean: -6 - 2 * beat(t, 2), side: 3 * sin(t * 360) }, head: { lean: 4, turn: 14 * sin(t * 360) } }),
-    feet: () => sides(s => ({ at: [s * 0.2, ANKLE, 0], toe: [s * 0.35, 0, 1], knee: [s * 0.35, 0, 1] })),
-    hands: (t, T) => { const k = beat(t, 2); return sides(s => ({ at: T.chest(s * mix(0.4, 0.36, k), mix(0.24, 0.27, k), 0.05), thumb: T.chestWay([-s * 0.35, 0, 1]), elbow: T.chestWay([s, 0.12, 0]) })); },
-    things: () => [],
-  },
-};
-
 /** The body and the equipment at one moment of a rep. `breath`: 1 with full lungs. */
 export function frameAt(motion, t, skeleton, phase = 0, breath = 0) {
   const body = motion.body(t), T = skeleton.torso(body), pose = { ...body, hands: motion.hands(t, T, phase), feet: motion.feet(t, T) };

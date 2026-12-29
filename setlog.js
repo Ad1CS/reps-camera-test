@@ -72,5 +72,5 @@ $('logSave').addEventListener('click', () => {
 });
 $('logSheet').addEventListener('close', () => { stopWatch(); resolve?.(null); resolve = null; });
 
-/** Big numbers with a small word under each. */
-export const numbers = list => list.map(([number, label]) => make('div', {}, make('dt', { textContent: label }), make('dd', { textContent: number })));
+/** Numbers with the name of each above. */
+export const numbers = list => list.map(([label, number]) => make('div', {}, make('dt', { textContent: label }), make('dd', { textContent: number })));

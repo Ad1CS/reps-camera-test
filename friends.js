@@ -6,11 +6,11 @@ import { exerciseName, liftText, place, places } from './friends-data.js';
 import { exercise as find } from './library.js';
 import { count, convert, formatNumber, settings } from './settings.js';
 import { weekStart } from './edit.js';
-import { avatar, load, nameFor, personRow, postCard, section, symbol } from './social.js';
+import { load, nameFor, personRow, postCard, section, symbol } from './social.js';
 
 let feed = null, watcher = null;
 
-/** The blue dot on the tab and the bell. */
+/** The dot on the tab and the bell. */
 export function showNews(n) {
   const tab = $('tabs').querySelector('[data-tab=friends]');
   for (const node of [tab, $('toNews')]) node.classList.toggle('dot', n > 0);
@@ -27,9 +27,8 @@ export async function peek() {
 export function openFriends(part) {
   const page = $('friends'), signedIn = !!me();
   $('toPeople').hidden = $('toNews').hidden = !signedIn;
-  page.querySelector('.segments').hidden = !signedIn;
-  for (const link of page.querySelectorAll('.segments a')) if (link.getAttribute('href') === (part === 'boards' ? '#boards' : '#friends')) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   page.querySelector('h1').textContent = signedIn && part === 'boards' ? 'Leaderboards' : 'Friends';
+  Object.assign($('toOther'), part === 'boards' ? { href: '#friends', textContent: 'Feed' } : { href: '#boards', textContent: 'Leaderboards' }).hidden = !signedIn;
   const body = $('friendsBody');
   watcher?.disconnect();
   if (!signedIn) return showSignedOut(body);
@@ -47,7 +46,7 @@ export function openFriends(part) {
 }
 
 function showSignedOut(body) {
-  body.replaceChildren(make('div', { className: 'hello' },
+  body.replaceChildren(make('div', { className: 'hello part' },
     make('p', { textContent: 'See what your friends train, give kudos, and find out who lifts the most.' }),
     make('ul', {}, ...['You choose which workouts to share.', 'Videos always stay on your phone.', 'No email, no password, no strangers.'].map(textContent => make('li', { textContent }))),
     make('a', { className: 'button', href: '#join', textContent: 'Join with an invite' }), make('a', { className: 'button plain', href: '#signin', textContent: 'I have an account' })));
@@ -55,7 +54,7 @@ function showSignedOut(body) {
 
 function drawFeed(body) {
   if (!feed.posts.length) {
-    return body.replaceChildren(make('div', { className: 'hello' }, make('p', { textContent: 'Nothing here yet. Invite the people you train with, or finish a workout and share it.' }), make('a', { className: 'button', href: '#invite', textContent: 'Invite friends' }), make('a', { className: 'button plain', href: '#workouts', textContent: 'Choose a workout' })));
+    return body.replaceChildren(make('div', { className: 'hello part' }, make('p', { textContent: 'Nothing here yet. Invite the people you train with, or finish a workout and share it.' }), make('a', { className: 'button', href: '#invite', textContent: 'Invite friends' }), make('a', { className: 'button plain', href: '#workouts', textContent: 'Choose a workout' })));
   }
   const list = make('div', { className: 'feed' }, ...feed.posts.map(post => postCard(post)));
   body.replaceChildren(list);
@@ -91,6 +90,5 @@ function drawBoards([week, { boards }]) {
 /** One row of a leaderboard. */
 export function rank(position, person, text, value, filmed = false) {
   const row = make('li', { className: person.id === me()?.id ? 'mine' : '' }, make('span', { className: 'position', textContent: position }), personRow({ ...person, name: nameFor(person) }, text), make('b', {}, value, ...(filmed ? [symbol('camera', 'Counted by the camera')] : [])));
-  row.querySelector('.avatar').replaceWith(avatar(person));
   return row;
 }

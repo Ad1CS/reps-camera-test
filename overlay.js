@@ -3,7 +3,7 @@
 import { exercise } from './library.js';
 import { clock, formatWeight } from './settings.js';
 
-const BLUE = '#2f7bff';
+const ACCENT = '#3fbf8a';
 const FONT = '-apple-system, system-ui, "Segoe UI", sans-serif';
 const ROLL = 0.38; // seconds for one number to replace the other
 
@@ -103,7 +103,7 @@ export function drawOverlay(ctx, width, height, set, time) {
       ctx.fillStyle = 'rgba(255,255,255,.34)';
       ctx.fillRect(x, y, each, high);
       // Blue for a good rep, white for one to work on.
-      ctx.fillStyle = !hold && set.reps[i].good === false && i < count ? '#fff' : BLUE;
+      ctx.fillStyle = !hold && set.reps[i].good === false && i < count ? '#fff' : ACCENT;
       if (filled) ctx.fillRect(x, y, each * filled, high);
     }
   }

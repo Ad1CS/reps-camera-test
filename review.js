@@ -94,7 +94,7 @@ async function showAsk() {
 }
 
 function show() {
-  $('set').querySelector('.nav > b').textContent = find(set.exercise)?.name ?? 'Set';
+  $('set').querySelector('h1').textContent = find(set.exercise)?.name ?? 'Set';
   $('setExercise').querySelector('b').textContent = find(set.exercise)?.name ?? 'Choose';
   $('repRow').hidden = isTimed(set.movement);
   $('timeRow').hidden = !isTimed(set.movement);

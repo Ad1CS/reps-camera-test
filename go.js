@@ -5,13 +5,14 @@ import { isBlind, isTimed } from './movements.js';
 import { thumb } from './art.js';
 import { pickExercise } from './browse.js';
 import { confirm } from './dialog.js';
-import { totals } from './edit.js';
+import { inWords, statsOf, toGroups } from './friends-data.js';
 import { records } from './insights.js';
-import { figure } from './player.js';
 import { showFacts } from './done.js';
+import { setList } from './log.js';
+import { shape } from './shape.js';
 import { startRest, stopRest } from './rest.js';
 import { logSet, numbers, parseReps, parseTime, setText } from './setlog.js';
-import { clock, count, formatNumber, parseWeight, save, settings } from './settings.js';
+import { clock, convert, parseWeight, save, settings, stepWeight } from './settings.js';
 import { shareCard } from './card.js';
 import { shareButton } from './share.js';
 import { fanfare, unlock } from './voice.js';
@@ -31,7 +32,15 @@ function before(item) {
   return older.filter(set => new Date(set.createdAt).toDateString() === day).reverse();
 }
 
-function line(item, k, done, last) {
+const MINUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>', PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>';
+/** A number with a minus and a plus, big enough for tired hands. */
+function pad(input, unit, step) {
+  const button = (icon, way) => { const node = make('button', { innerHTML: icon }); node.setAttribute('aria-label', `${way < 0 ? 'Less' : 'More'}: ${input.getAttribute('aria-label')}`); node.addEventListener('click', () => { input.value = step(input.value, way); input.dispatchEvent(new Event('input')); }); return node; };
+  return make('div', { className: 'pad' }, button(MINUS, -1), input, button(PLUS, 1), make('small', { textContent: unit }));
+}
+
+/** One set. The next one to do (`now`) is large, the others are lines of a table. */
+function line(item, k, done, last, now, film) {
   const exercise = find(item.exercise), timed = isTimed(exercise.movement), minutes = exercise.area === 'cardio', set = done[k], key = `${item.exercise} ${k}`;
   const old = last[Math.min(k, last.length - 1)], model = done.at(-1) ?? old;
   const kept = typed[key] ?? {}, same = model && model.unit === settings.unit;
@@ -46,7 +55,7 @@ function line(item, k, done, last) {
   const amount = set ? timed ? clock(set.seconds) : set.reps.length : kept.amount ?? (timed ? clock(old?.seconds ?? item.goal) : item.goal);
   const weight = field('weight', set ? set.weight || '' : kept.weight ?? (same && model.weight ? model.weight : ''), `Weight in ${settings.unit}`, 'decimal'), much = field('amount', amount, timed ? 'Time' : 'Reps', 'numeric');
   weight.placeholder = '–';
-  const tick = make('button', { className: 'tick', innerHTML: CHECK });
+  const tick = make('button', now ? { className: 'tick button', textContent: 'Save set' } : { className: 'tick', innerHTML: CHECK });
   tick.setAttribute('aria-pressed', !!set);
   tick.setAttribute('aria-label', set ? `Undo set ${k + 1} of ${exercise.name}` : `Set ${k + 1} of ${exercise.name} done`);
   tick.addEventListener('click', async () => {
@@ -66,12 +75,18 @@ function line(item, k, done, last) {
     }
     await draw();
   });
+  if (now) {
+    const amountStep = (value, way) => timed ? clock(Math.max(5, (parseTime(value, minutes) ?? 0) + way * (minutes ? 60 : 5))) : Math.max(1, (parseReps(value) ?? 0) + way);
+    return make('li', { className: 'now' }, make('p', {}, make('b', { textContent: `Set ${k + 1} of ${Math.max(item.sets, k + 1)}` }), make('span', { textContent: old ? `Last time ${setText(old)}` : 'First time' })),
+      make('div', { className: 'pads' }, pad(weight, settings.unit, (value, way) => stepWeight(parseWeight(value) ?? 0, way, settings.unit) || ''), pad(much, timed ? 'time' : 'reps', amountStep)),
+      make('div', { className: 'two' }, ...(film ? [film] : []), tick));
+  }
   return make('li', { className: set ? 'did' : '' }, make('span', { textContent: k + 1 }), make('span', { textContent: old ? setText(old).replace(` ${old.unit}`, '') : '–' }), weight, much, tick);
 }
 
-function card(item) {
-  const exercise = find(item.exercise), done = doneOf(item), last = before(item), timed = isTimed(exercise.movement);
-  const film = make('button', { className: 'film', innerHTML: CAMERA }), more = make('button', { textContent: 'Add set' }), less = make('button', { textContent: done.length >= item.sets || item.sets === 1 ? 'Remove exercise' : 'Remove set' });
+function card(item, i, items) {
+  const exercise = find(item.exercise), done = doneOf(item), last = before(item), timed = isTimed(exercise.movement), current = items.find(other => doneOf(other).length < other.sets) === item;
+  const film = make('button', current ? { className: 'button plain', textContent: 'Film it' } : { className: 'film', innerHTML: CAMERA }), more = make('button', { textContent: 'Add set' }), less = make('button', { textContent: done.length >= item.sets || item.sets === 1 ? 'Remove exercise' : 'Remove set' });
   film.setAttribute('aria-label', `Film a set of ${exercise.name}`);
   film.addEventListener('click', () => { const model = done.at(-1) ?? last[0]; unlock(); save({ exercise: item.exercise, ...(model ? { weight: model.weight, unit: model.unit } : {}) }); location.hash = 'new'; });
   const change = work => { work(); workouts.setActive(going); draw(); };
@@ -81,10 +96,10 @@ function card(item) {
     if (done.length && !await confirm('Remove this exercise?', 'Its sets stay in your log.', 'Remove')) return;
     change(() => { going.items = going.items.filter(other => other !== item); });
   });
-  const node = make('section', { className: 'group exercise-card' },
-    make('header', {}, make('a', { href: `#exercise-${item.exercise}` }, thumb(exercise), make('span', {}, make('b', { textContent: exercise.name }), make('span', { textContent: workouts.goalText(item) }))), ...(isBlind(exercise.movement) ? [] : [film])),
+  const node = make('section', { className: `part exercise-card${current ? ' current' : ''}` },
+    make('header', {}, make('a', { href: `#exercise-${item.exercise}` }, thumb(exercise), make('span', {}, make('b', { textContent: exercise.name }), make('span', { textContent: workouts.goalText(item) }))), ...(isBlind(exercise.movement) || current ? [] : [film])),
     make('ol', { className: 'sets' }, make('li', { className: 'head' }, ...['Set', 'Last time', settings.unit, timed ? 'Time' : 'Reps', ''].map(text => make('span', { textContent: text }))),
-      ...Array.from({ length: Math.max(item.sets, done.length) }, (_, k) => line(item, k, done, last))),
+      ...Array.from({ length: Math.max(item.sets, done.length) }, (_, k) => line(item, k, done, last, current && k === done.length, isBlind(exercise.movement) ? null : film))),
     make('footer', {}, more, less));
   node.classList.toggle('complete', done.length >= item.sets);
   return node;
@@ -95,8 +110,16 @@ async function draw() {
   if (!going) return;
   sets = all;
   $('goItems').replaceChildren(...going.items.map(card));
-  const total = sets.filter(set => set.workout === going.id).length, planned = going.items.reduce((sum, item) => sum + item.sets, 0);
-  $('go').querySelector('.nav > b').textContent = `${going.name}, ${total} of ${Math.max(planned, total)}`;
+  $('go').querySelector('h1').textContent = going.name;
+  const groups = going.items.map(plannedShape), total = sets.filter(set => set.workout === going.id).length, planned = groups.reduce((sum, group) => sum + group.sets.length, 0);
+  $('goShape').hidden = !groups.length;
+  $('goShape').replaceChildren(shape(groups, { high: 104, words: `${total} of ${planned} sets done` }));
+}
+/** The sets of an exercise for the shape: the ones that are done, then pale ones as heavy as the last time. */
+function plannedShape(item) {
+  const done = doneOf(item), last = before(item), timed = isTimed(find(item.exercise).movement), [mine = { exercise: item.exercise, top: 0, sets: [] }] = toGroups(done, sets), [then] = last.length ? toGroups(last, sets) : [];
+  const next = Array.from({ length: Math.max(0, item.sets - mine.sets.length) }, (_, i) => { const model = last[Math.min(mine.sets.length + i, last.length - 1)] ?? done.at(-1); return { kilos: model ? convert(model.weight || 0, model.unit, 'kg') : 0, reps: timed ? 0 : item.goal, seconds: timed ? item.goal : 0, next: true }; });
+  return { ...mine, top: Math.max(mine.top, then?.top ?? 0), sets: [...mine.sets, ...next] };
 }
 const showTime = () => { if (going) $('goTime').textContent = clock((Date.now() - going.id) / 1000); };
 
@@ -152,24 +175,21 @@ export function showGoing(visible) {
 export async function openFinished(id) {
   const all = await store.all(), entry = workouts.past().find(item => item.id === Number(id)), mine = all.filter(set => set.workout === Number(id)).reverse();
   if (!mine.length) return false;
-  const { reps, volume } = totals(mine, settings.unit), items = mine.map(set => find(set.exercise)).filter(Boolean), minutes = Math.max(1, Math.round(((entry?.ended ?? mine.at(-1).createdAt) - Number(id)) / 60_000));
+  const minutes = Math.max(1, Math.round(((entry?.ended ?? mine.at(-1).createdAt) - Number(id)) / 60_000)), groups = toGroups(mine, all);
   const best = mine.flatMap(set => records(set, all).map(({ title, text }) => [`${find(set.exercise).name}: ${title.toLowerCase()}`, text, 'best']));
   const day = new Date(Number(id)).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  const stats = [[mine.length, mine.length === 1 ? 'set' : 'sets'], volume ? [formatNumber(volume), `${settings.unit} lifted`] : [reps, reps === 1 ? 'rep' : 'reps'], [minutes, minutes === 1 ? 'minute' : 'minutes']];
-  const groups = [...new Set(items)].map(item => ({ item, sets: mine.filter(set => find(set.exercise) === item) }));
-  finished = { name: entry?.name ?? 'Workout', day, stats, groups, best, main: [...new Set(items.map(item => item.muscle))], others: [...new Set(items.flatMap(item => item.others))] };
-  $('finished').querySelector('h1').textContent = $('finished').querySelector('.nav > b').textContent = finished.name;
+  finished = { name: entry?.name ?? 'Workout', day, stats: statsOf(groups, settings.unit, minutes), groups, unit: settings.unit };
+  $('finished').querySelector('h1').textContent = finished.name;
   $('finishedDay').textContent = day;
-  $('finishedStats').replaceChildren(...numbers(stats));
+  $('finishedShape').replaceChildren(...(groups.length ? [shape(groups, { high: 150, words: inWords(groups, settings.unit) })] : []));
+  $('finishedStats').replaceChildren(...(groups.length ? numbers(finished.stats) : []));
   showFacts($('finishedFacts'), best.slice(0, 4));
+  $('finishedFacts').parentElement.hidden = !best.length;
   await shareButton($('finishedPost'), `workout-${id}`);
-  $('finishedList').replaceChildren(...groups.map(({ item, sets: list }) => make('a', { className: 'item', href: `#exercise-${item.id}` }, thumb(item), make('span', {}, make('b', { textContent: item.name }), make('span', { textContent: list.map(setText).join(', ') })))));
+  $('finishedList').replaceChildren(setList(mine, all));
   // Fresh out of the gym, not when looking at it again later.
   if (best.length && entry && Date.now() - entry.ended < 4000) fanfare();
   return true;
-}
-export function playFinished() {
-  figure().stand($('finishedMove'), finished.main, finished.others, `Trained: ${count(finished.groups.length, 'exercise')}`, works => { $('finishedMove').classList.toggle('ready', works); $('finishedMove').hidden = !works; });
 }
 $('finishedShare').addEventListener('click', async () => {
   $('finishedShare').disabled = true;

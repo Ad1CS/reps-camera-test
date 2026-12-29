@@ -1,52 +1,45 @@
-// A picture of a finished workout to share: the trained muscles, the numbers and the exercises.
-import { bodySides } from './body-picture.js';
-import { setText } from './setlog.js';
+// A picture of a finished workout to share: its shape, the numbers and the exercises.
+import { exerciseName, setsText } from './friends-data.js';
+import { paint } from './shape.js';
 
-const WIDE = 1080, HIGH = 1350, SIDE = 72, BLUE = '#1463f0', TEXT = '#0b0d12', SOFT = '#626875', TINT = '#eff3fa';
-const FONT = '-apple-system, system-ui, "Segoe UI", sans-serif';
+const WIDE = 1080, HIGH = 1350, SIDE = 72, GREEN = '#0c5a3d', RED = '#e0482f', TEXT = '#14201b', SOFT = '#5b6a63', LINE = '#dfe3e0';
+const FONT = '-apple-system, system-ui, "Segoe UI", sans-serif', HEAD = '"DIN Alternate", Bahnschrift, -apple-system, system-ui, sans-serif';
 
-export async function makeCard({ name, day, stats, groups, best, main, others }) {
-  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+export async function makeCard({ name, day, stats, groups, unit }) {
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d'), room = WIDE - 2 * SIDE;
   canvas.width = WIDE;
   canvas.height = HIGH;
-  const text = (value, x, y, size, { weight = 400, fill = TEXT, align = 'left', room = Infinity } = {}) => {
-    ctx.font = `${weight} ${size}px ${FONT}`;
+  const text = (value, x, y, size, { fill = TEXT, align = 'left', head = false, most = Infinity } = {}) => {
+    const font = head ? HEAD : FONT, weight = head ? 700 : 400;
+    ctx.font = `${weight} ${size}px ${font}`;
     const wide = ctx.measureText(value).width;
-    if (wide > room) ctx.font = `${weight} ${size * room / wide}px ${FONT}`;
+    if (wide > most) ctx.font = `${weight} ${size * most / wide}px ${font}`;
     ctx.fillStyle = fill;
     ctx.textAlign = align;
     ctx.fillText(value, x, y);
   };
+  const rule = y => { ctx.fillStyle = LINE; ctx.fillRect(SIDE, y, room, 2); };
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, WIDE, HIGH);
-  ctx.fillStyle = TINT;
-  ctx.fillRect(0, 0, WIDE, 790);
-  text(name, SIDE, 142, 78, { weight: 700, room: WIDE - 2 * SIDE });
-  text(day, SIDE, 196, 34, { fill: SOFT });
-  try {
-    const [front, back] = await bodySides(main, others, 440, 540);
-    ctx.drawImage(front, 84, 226);
-    ctx.drawImage(back, WIDE - 84 - 440, 226);
-  } catch (error) { console.warn('The card has no body', error); }
-
-  stats.forEach(([number, label], i) => {
-    const x = SIDE + i * (WIDE - 2 * SIDE) / 3;
-    text(String(number), x, 900, 80, { weight: 650, room: 280 });
-    text(label, x, 948, 32, { fill: SOFT });
+  text(day, SIDE, 116, 36, { fill: SOFT });
+  text(name, SIDE, 200, 88, { head: true, most: room });
+  paint(ctx, groups, { x: SIDE, y: 262, wide: room, high: 330, font: `400 30px ${FONT}`, colours: { plain: GREEN, best: RED, next: LINE, label: SOFT } });
+  stats.forEach(([label, value], i) => {
+    const x = SIDE + [0, 0.44, 0.66][i] * room;
+    text(label, x, 736, 32, { fill: SOFT });
+    text(String(value), x, 794, 54, { head: true, most: [0.42, 0.2, 0.34][i] * room });
   });
-  const lines = groups.slice(0, groups.length > 5 ? 4 : 5);
-  lines.forEach(({ item, sets }, i) => {
-    const y = 1034 + i * 54, right = `${sets.length === 1 ? '' : `${sets.length} sets, best `}${setText(sets.reduce((top, set) => (set.weight || 0) > (top.weight || 0) ? set : top))}`;
-    text(right, WIDE - SIDE, y, 32, { fill: SOFT, align: 'right' });
-    text(item.name, SIDE, y, 32, { weight: 600, room: WIDE - 2 * SIDE - ctx.measureText(right).width - 40 });
+  const lines = groups.slice(0, groups.length > 6 ? 5 : 6);
+  lines.forEach(({ exercise, sets }, i) => {
+    const y = 902 + i * 58, right = setsText(sets, unit), best = sets.some(set => set.best);
+    rule(y - 40);
+    text(right, WIDE - SIDE, y, 32, { fill: best ? RED : SOFT, align: 'right' });
+    text(exerciseName(exercise), SIDE, y, 32, { most: room - ctx.measureText(right).width - 40 });
   });
-  if (groups.length > lines.length) text(`and ${groups.length - lines.length} more`, SIDE, 1034 + lines.length * 54, 32, { fill: SOFT });
-  ctx.fillStyle = BLUE;
-  ctx.beginPath();
-  ctx.arc(SIDE + 15, HIGH - 48, 15, 0, Math.PI * 2);
-  ctx.fill();
-  text('Reps', SIDE + 44, HIGH - 36, 34, { weight: 700 });
-  if (best.length) text(best.length === 1 ? '1 personal best' : `${best.length} personal bests`, WIDE - SIDE, HIGH - 36, 34, { weight: 600, fill: BLUE, align: 'right' });
+  if (groups.length > lines.length) { const y = 902 + lines.length * 58; rule(y - 40); text(`and ${groups.length - lines.length} more`, SIDE, y, 32, { fill: SOFT }); }
+  text('Reps', SIDE, HIGH - 48, 44, { head: true, fill: GREEN });
+  const bests = groups.reduce((sum, { sets }) => sum + sets.filter(set => set.best).length, 0);
+  if (bests) text(bests === 1 ? '1 new best' : `${bests} new bests`, WIDE - SIDE, HIGH - 48, 36, { fill: RED, align: 'right' });
   return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
 }
 

@@ -5,10 +5,10 @@ const SHELL = `reps-app-${VERSION}`;
 const LARGE = 'reps-tracking-1'; // change only when the files in vendor/ or models/ change
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.png', 'icon-512.png', 'figure.bin', 'muscles.png', 'thumbs.webp',
-  'account.js', 'app.js', 'art.js', 'backup.js', 'body-map.js', 'body.js', 'body-picture.js', 'bodyart.js', 'browse.js', 'camera.js', 'card.js', 'charts.js', 'coach.js', 'counter.js',
+  'account.js', 'app.js', 'art.js', 'backup.js', 'body-map.js', 'body.js', 'bodyart.js', 'browse.js', 'camera.js', 'card.js', 'charts.js', 'coach.js', 'counter.js',
   'dialog.js', 'dom.js', 'done.js', 'insights.js', 'plates.js', 'repbar.js', 'rest.js', 'edit.js', 'exercise.js', 'export.js', 'figure-camera.js', 'figure.js', 'follow.js', 'gear.js',
   'friends.js', 'friends-data.js', 'gesture.js', 'go.js', 'hold.js', 'join.js', 'library.js', 'library-more.js', 'people.js', 'plans-page.js', 'progress.js', 'progress-data.js', 'setlog.js', 'workouts.js', 'log.js', 'motions.js', 'movements.js', 'overlay.js', 'placement.js', 'player.js', 'pose.js',
-  'prefs.js', 'record.js', 'review.js', 'server.js', 'settings.js', 'setup.js', 'share.js', 'social.js', 'speed.js', 'store.js', 'templates.js',
+  'prefs.js', 'record.js', 'review.js', 'server.js', 'settings.js', 'setup.js', 'shape.js', 'share.js', 'social.js', 'speed.js', 'store.js', 'templates.js',
   'voice.js',
   'vendor/mediabunny.min.mjs', 'vendor/vision_bundle.mjs', 'vendor/vision_wasm_internal.js',
 ];

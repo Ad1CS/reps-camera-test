@@ -4,13 +4,14 @@ import { MUSCLES, exercise as find } from './library.js';
 import { thumb } from './art.js';
 import { barChart, lineChart } from './charts.js';
 import { heaviest } from './edit.js';
-import { figure } from './player.js';
 import { history, measureOf, tired, total, weeks } from './progress-data.js';
 import { setText } from './setlog.js';
 import { clock, convert, formatNumber, settings } from './settings.js';
 import * as store from './store.js';
 
-let sets = [], state = {};
+/** The bars show how long a muscle still needs. A full one means four days. */
+const LONGEST = 4 * 86_400_000;
+let sets = [];
 const short = time => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const long = time => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -23,13 +24,13 @@ export function when(time, now = Date.now()) {
 }
 
 function showRecovery() {
-  state = tired(sets);
+  const state = tired(sets);
   // Muscles that are nearly fresh again would only be noise.
   const resting = Object.entries(state).filter(([, { level }]) => level > 0.25).sort((a, b) => b[1].ready - a[1].ready);
   const ready = Object.keys(MUSCLES).filter(muscle => !['forearms', 'adductors', 'obliques', 'lowerback'].includes(muscle) && !resting.some(([name]) => name === muscle));
   $('recoveryList').replaceChildren(
-    ...(resting.length ? [make('h3', { textContent: 'Tired' }), make('ul', {}, ...resting.slice(0, 5).map(([muscle, { ready: time }]) => make('li', {}, make('b', { textContent: MUSCLES[muscle] }), make('span', { textContent: `Ready ${when(time)}` }))))] : []),
-    make('h3', { textContent: 'Rested' }), make('p', { textContent: ready.length ? ready.map((muscle, i) => i ? MUSCLES[muscle].toLowerCase() : MUSCLES[muscle]).join(', ') : 'Nothing yet. Take a day off.' }));
+    ...(resting.length ? [make('ul', { className: 'tired' }, ...resting.slice(0, 6).map(([muscle, { ready: time }]) => { const bar = make('i'); bar.style.width = `${Math.round(Math.max(0.04, Math.min(1, (time - Date.now()) / LONGEST)) * 100)}%`; return make('li', {}, make('b', { textContent: MUSCLES[muscle] }), make('span', { className: 'track' }, bar), make('span', { textContent: `Ready ${when(time)}` })); }))] : []),
+    make('p', {}, make('b', { textContent: 'Rested: ' }), ready.length ? `${ready.map(muscle => MUSCLES[muscle].toLowerCase()).join(', ')}.` : 'nothing yet. Take a day off.'));
 }
 
 function showStrength() {
@@ -37,7 +38,7 @@ function showStrength() {
   if (!list.length) return $('strengthChart').replaceChildren();
   const unit = kind === 'strength' ? `${settings.unit}` : kind === 'reps' ? 'reps' : '', format = kind === 'time' ? clock : value => formatNumber(Math.round(value));
   lineChart($('strengthChart'), list.map(({ day, value, set }) => ({ at: day, value, label: `${long(day)}, ${setText(set)}`, short: short(day) })), { format, unit, words: `${find(id).name} over time, now ${format(list.at(-1).value)} ${unit}` });
-  $('strengthChart').append(make('p', { className: 'note', textContent: kind === 'strength' ? 'The weight you could probably lift once, worked out from your best set of the day.' : kind === 'reps' ? 'Your best set of each day.' : 'Your longest hold of each day.' }));
+  $('strengthChart').querySelector('details').before(make('p', { className: 'note', textContent: kind === 'strength' ? 'The weight you could probably lift once, worked out from your best set of the day.' : kind === 'reps' ? 'Your best set of each day.' : 'Your longest hold of each day.' }));
 }
 $('strengthPick').addEventListener('change', showStrength);
 
@@ -61,14 +62,11 @@ export async function openProgress() {
   $('totalText').textContent = text;
 }
 
-/** Charts and the figure need to know how wide the screen is, so they come once the page is visible. */
+/** The charts need to know how wide the screen is, so they come once the page is visible. */
 export function playProgress() {
   if (!sets.length) return;
   showStrength();
   barChart($('weekChart'), weeks(sets).map(({ start, sets: value }) => ({ value, label: `week of ${long(start)}`, short: short(start) })), { format: String, unit: 'sets', words: 'Sets in each of the last 8 weeks' });
-  const level = (low, high) => Object.entries(state).filter(([, item]) => item.level > low && item.level <= high).map(([muscle]) => muscle);
-  $('recoveryMove').hidden = false;
-  figure().stand($('recoveryMove'), level(0.5, 1), level(0.25, 0.5), 'Tired muscles are red', works => { $('recoveryMove').classList.toggle('ready', works); $('recoveryMove').hidden = !works; });
 }
 let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width && !$('progress').hidden) playProgress(); width = innerWidth; });

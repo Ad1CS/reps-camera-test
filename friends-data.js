@@ -2,6 +2,7 @@
 import { MUSCLES, exercise as find } from './library.js';
 import { isTimed } from './movements.js';
 import { records, streak } from './insights.js';
+import { measureOf } from './shape.js';
 import { clock, convert, count, formatNumber } from './settings.js';
 
 const DAY = 86_400_000;
@@ -9,19 +10,29 @@ const DAY = 86_400_000;
 /** A set was filmed if there's a video and the camera's count was kept, without reps added by hand. */
 export const isFilmed = set => set.video !== false && (set.seconds ? !!set.hold : set.reps.length > 0 && !set.reps.some(rep => rep.manual));
 
-/** The sets as the server wants them: grouped by exercise, in kilos, without videos or measurements. */
+const inKilos = set => Math.round(convert(set.weight || 0, set.unit, 'kg') * 1000) / 1000;
+/** The most ever done before and with these sets: kilos if any were lifted, else the longest time or the most reps. */
+function mostEver(id, list, latest, all) {
+  const measure = measureOf(list), value = { kilos: inKilos, seconds: set => Math.round(set.seconds ?? 0), reps: set => set.reps.length }[measure];
+  return Math.max(0, ...all.filter(set => set.createdAt <= latest && find(set.exercise)?.id === id).map(value));
+}
+
+/**
+ * The sets as the server wants them: grouped by exercise, in kilos, without videos or measurements. `top` is the most
+ * ever done in the exercise, so the shape can show how close to it each set was.
+ */
 export function toGroups(sets, all) {
   const groups = new Map();
+  let latest = 0;
   for (const set of [...sets].sort((a, b) => a.createdAt - b.createdAt)) {
     const item = find(set.exercise), timed = item && isTimed(item.movement);
     if (!item || !(timed ? set.seconds : set.reps.length)) continue;
     if (!groups.has(item.id)) groups.set(item.id, []);
     const best = records(set, all)[0]?.kind;
-    groups.get(item.id).push({
-      kilos: Math.round(convert(set.weight || 0, set.unit, 'kg') * 1000) / 1000, reps: timed ? 0 : set.reps.length, seconds: timed ? Math.max(1, Math.round(set.seconds)) : 0, filmed: isFilmed(set), ...(best ? { best } : {}),
-    });
+    latest = Math.max(latest, set.createdAt);
+    groups.get(item.id).push({ kilos: inKilos(set), reps: timed ? 0 : set.reps.length, seconds: timed ? Math.max(1, Math.round(set.seconds)) : 0, filmed: isFilmed(set), ...(best ? { best } : {}) });
   }
-  return [...groups].map(([exercise, list]) => ({ exercise, sets: list }));
+  return [...groups].map(([exercise, list]) => ({ exercise, top: mostEver(exercise, list, latest, all), sets: list }));
 }
 
 /** "Chest and triceps": the muscles that did the most. */
@@ -69,13 +80,18 @@ export const topSet = sets => sets.reduce((best, set) => score(set) > score(best
 /** "4 sets, best 80 kg × 8" */
 export const setsText = (sets, unit) => sets.length === 1 ? liftText(sets[0], unit) : `${sets.length} sets, best ${liftText(topSet(sets), unit)}`;
 
-export const bestsOf = groups => groups.flatMap(({ exercise, sets }) => sets.filter(set => set.best).slice(-1).map(set => ({ exercise, ...set })));
-/** The muscles a shared workout trained: [main, others]. */
-export function musclesOf(groups) {
-  const items = groups.map(({ exercise }) => find(exercise)).filter(Boolean), main = [...new Set(items.map(item => item.muscle))];
-  return [main, [...new Set(items.flatMap(item => item.others))].filter(muscle => !main.includes(muscle))];
+/** Three numbers for a workout, as [name, value]. The last one is how long it took, if `minutes` is given. */
+export function statsOf(groups, unit, minutes = 0) {
+  const sets = groups.flatMap(group => group.sets), sum = value => sets.reduce((total, set) => total + value(set), 0), weighted = sets.filter(set => set.kilos), held = sets.filter(set => set.seconds);
+  const most = weighted.length ? ['Heaviest set', liftText(weighted.reduce((best, set) => score(set) > score(best) ? set : best), unit)] : held.length === sets.length ? ['Longest', clock(Math.max(...held.map(set => set.seconds)))] : ['Most reps', formatNumber(Math.max(...sets.map(set => set.reps)))];
+  const lifted = Math.round(convert(sum(set => set.kilos * set.reps), 'kg', unit));
+  const last = minutes ? ['Time', `${formatNumber(minutes)} min`] : lifted ? ['Lifted', `${formatNumber(lifted)} ${unit}`] : held.length ? ['Time', clock(sum(set => set.seconds))] : ['Reps', formatNumber(sum(set => set.reps))];
+  return [most, ['Sets', formatNumber(sets.length)], last];
 }
+/** The sets in words, for people who can't see the shape. */
+export const inWords = (groups, unit) => groups.map(({ exercise, sets }) => `${exerciseName(exercise)}: ${setsText(sets, unit)}`).join('. ');
 
+export const bestsOf = groups => groups.flatMap(({ exercise, sets }) => sets.filter(set => set.best).slice(-1).map(set => ({ exercise, ...set })));
 /** Exercises this version of the app doesn't know yet still get a readable name. */
 export const exerciseName = id => find(id)?.name ?? `${id[0].toUpperCase()}${id.slice(1).replaceAll('-', ' ')}`;
 
@@ -98,12 +114,6 @@ export const weeksInARow = (days, now) => streak(days.map(createdAt => ({ create
 export const place = n => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 /** The places on a list sorted by score. Equal scores share a place. */
 export const places = rows => rows.map(row => 1 + rows.filter(other => other.score > row.score).length);
-
-/** One or two letters for the round picture. */
-export function initials(name) {
-  const words = name.split(/[\s.-]+/).map(word => [...word].find(sign => /[\p{L}\p{N}]/u.test(sign))).filter(Boolean);
-  return (words.length > 1 ? words[0] + words.at(-1) : words[0] ?? '?').toUpperCase();
-}
 
 /** Finds the invite in whatever was pasted: the code, or a message with the link in it. */
 export function inviteCode(text) {

@@ -5,7 +5,8 @@ import { effort, records, tempoText } from './insights.js';
 import { clock, formatNumber, save } from './settings.js';
 import { numbers } from './setlog.js';
 import { active } from './workouts.js';
-import { figure } from './player.js';
+import { toGroups } from './friends-data.js';
+import { shape } from './shape.js';
 import { dropReps } from './repbar.js';
 import { startRest } from './rest.js';
 import { fanfare } from './voice.js';
@@ -41,6 +42,15 @@ export function showFacts(holder, list) {
   }));
 }
 
+/** Today's sets of this exercise next to those of the last time. */
+function compare(item, all) {
+  const midnight = time => new Date(time).setHours(0, 0, 0, 0), mine = all.filter(other => other.createdAt <= set.createdAt && find(other.exercise) === item), today = midnight(set.createdAt), earlier = mine.find(other => midnight(other.createdAt) < today);
+  const [last] = earlier ? toGroups(mine.filter(other => midnight(other.createdAt) === midnight(earlier.createdAt)), all) : [], [now] = toGroups(mine.filter(other => midnight(other.createdAt) === today), all);
+  if (!now) return [];
+  const groups = [...(last ? [{ ...last, top: now.top, label: 'Last time', sets: last.sets.map(({ best, ...rest }) => ({ ...rest, next: true })) }] : []), { ...now, label: 'Today' }];
+  return [shape(groups, { words: last ? 'Today’s sets next to the last time' : 'Today’s sets' })];
+}
+
 /** @returns false if the set doesn't exist */
 export async function open(id) {
   const all = await store.all();
@@ -49,20 +59,18 @@ export async function open(id) {
   const item = find(set.exercise), page = $('done');
   page.querySelector('h1').textContent = item.name;
   const judged = set.reps.some(rep => rep.good !== undefined && !rep.manual);
-  $('doneStats').replaceChildren(...numbers([set.seconds ? [clock(set.seconds), 'time'] : [set.reps.length, set.reps.length === 1 ? 'rep' : 'reps'], ...(set.weight ? [[formatNumber(set.weight), set.unit]] : []),
-    ...(judged ? [[set.reps.filter(rep => rep.good !== false).length, 'good form']] : [])]));
+  $('doneStats').replaceChildren(...numbers([...(set.weight ? [['Weight', `${formatNumber(set.weight)} ${set.unit}`]] : []), set.seconds ? ['Time', clock(set.seconds)] : ['Reps', set.reps.length], ...(judged ? [['Good form', set.reps.filter(rep => rep.good !== false).length]] : [])]));
+  $('doneShape').replaceChildren(...compare(item, all));
   showFacts($('doneFacts'), facts(set, all));
   $('doneVideo').textContent = set.video === false ? 'Change' : 'See video';
   $('doneNext').textContent = active() ? 'Back to workout' : 'Next set';
   return true;
 }
 
-/** Starts the figure and the rest, once the page can be seen. Coming back to it later doesn't start the rest again. */
+/** Starts the rest, once the page can be seen. Coming back to it later doesn't start the rest again. */
 export function start() {
-  const item = find(set.exercise), best = $('doneFacts').querySelector('.best');
+  const best = $('doneFacts').querySelector('.best');
   dropReps($('doneReps'), set.reps);
-  $('doneMove').hidden = false;
-  figure().flex($('doneMove'), item, works => { $('doneMove').classList.toggle('ready', works); $('doneMove').hidden = !works; });
   if (started === set.id) return;
   started = set.id;
   startRest();

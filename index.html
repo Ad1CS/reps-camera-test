@@ -23,11 +23,8 @@
 <body>
 
 <main id="log" class="page tabbed">
-  <header class="nav"><span></span><div class="segments"><a href="#" aria-current="page">Log</a><a href="#progress">Progress</a></div><a href="#settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a7.6 7.6 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L14 2.5h-4l-.3 2.4a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.3 2.4h4l.3-2.4a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z"/></svg></a></header>
-  <div id="hero"><div><h1></h1><dl id="heroStats" class="stats"></dl><p id="heroText"></p></div><div id="heroMove" class="figure"></div></div>
-  <section id="week" hidden>
-    <ol id="days"></ol>
-  </section>
+  <header class="nav"><h1>Your training</h1><a class="text" href="#progress">Progress</a><a href="#settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a7.6 7.6 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L14 2.5h-4l-.3 2.4a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.3 2.4h4l.3-2.4a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z"/></svg></a></header>
+  <section id="week" class="part" hidden><p id="weekText"></p><ol id="days"></ol></section>
   <div id="empty" hidden>
     <p>Film a set and it shows up here, with the video, the count and your form.</p>
     <a class="button" href="#new">Record a set</a>
@@ -36,29 +33,26 @@
 </main>
 
 <main id="exercises" class="page tabbed" hidden>
-  <header class="nav"><span></span><b>Exercises</b><span></span></header>
-  <h1>Exercises</h1>
+  <header class="nav"><h1>Exercises</h1></header>
   <div id="browse"></div>
 </main>
 
 <main id="workouts" class="page tabbed" hidden>
-  <header class="nav"><span></span><b>Workouts</b><span></span></header>
-  <h1>Workouts</h1>
+  <header class="nav"><h1>Workouts</h1><a class="text" href="#edit-new">New workout</a></header>
   <section id="today"></section>
-  <section class="list"><header><h2>Mine</h2><a href="#edit-new">New</a></header><div id="mine"></div></section>
-  <section class="list"><header><h2>Plans</h2></header><div id="plans"></div></section>
+  <section class="list"><h2>Your own</h2><div id="mine"></div></section>
+  <section class="list"><h2>Plans</h2><div id="plans"></div></section>
 </main>
 
 <main id="workout" class="page" hidden>
-  <header class="nav"><button class="back" data-back="workouts"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Workouts</button><b></b><button id="workoutEdit" class="text"></button></header>
-  <h1></h1>
+  <header class="nav"><button class="back" data-back="workouts" aria-label="Back to all workouts"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h1></h1><button id="workoutEdit" class="text"></button></header>
   <p id="workoutAbout" class="under"></p>
   <div id="workoutItems" class="items"></div>
   <div class="actions"><button id="workoutStart" class="button">Start workout</button></div>
 </main>
 
-<main id="edit" class="page grouped" hidden>
-  <header class="nav solid"><button class="back text" data-back="workouts">Cancel</button><b></b><span></span></header>
+<main id="edit" class="page" hidden>
+  <header class="nav"><button class="text first" data-back="workouts">Cancel</button><h1></h1></header>
   <div class="group"><label class="row"><span>Name</span><input id="editName" type="text" maxlength="40" autocomplete="off" placeholder="My workout"></label></div>
   <div id="editItems"></div>
   <div class="stack"><button id="editAdd" class="button plain">Add exercise</button><button id="editDelete" class="button plain danger" hidden>Delete workout</button></div>
@@ -66,50 +60,48 @@
   <div class="actions"><button id="editSave" class="button">Save</button></div>
 </main>
 
-<main id="go" class="page grouped" hidden>
-  <header class="nav solid"><button class="back" data-back="workouts" aria-label="Back to all workouts"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg><span id="goTime"></span></button><b></b><button id="goCancel" class="text">Discard</button></header>
+<main id="go" class="page" hidden>
+  <header class="nav"><button class="back" data-back="workouts" aria-label="Back to all workouts"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h1></h1><span id="goTime"></span></header>
+  <div id="goShape" class="part"></div>
   <div id="goItems"></div>
-  <div class="stack"><button id="goAdd" class="button plain">Add exercise</button></div>
+  <div class="stack"><button id="goAdd" class="button plain">Add exercise</button><button id="goCancel" class="button plain danger">Discard workout</button></div>
   <div class="actions tall"><div class="rest" hidden></div><button id="goFinish" class="button">Finish workout</button></div>
 </main>
 
 <main id="finished" class="page" hidden>
-  <header class="nav"><button class="icon" data-back="" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><b></b><span></span></header>
-  <h1></h1>
-  <p id="finishedDay" class="under"></p>
-  <div class="stage"><div id="finishedMove" class="figure"></div><dl id="finishedStats" class="stats three"></dl></div>
-  <dl id="finishedFacts" class="facts"></dl>
-  <div id="finishedList" class="items"></div>
+  <header class="nav"><button class="back" data-back="" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><h1></h1></header>
+  <section class="part"><p id="finishedDay" class="under"></p><div id="finishedShape"></div><dl id="finishedStats" class="stats three"></dl></section>
+  <section class="part"><dl id="finishedFacts" class="facts"></dl></section>
+  <section class="part"><h2>Every set</h2><div id="finishedList"></div></section>
   <div class="actions"><button id="finishedShare" class="button plain">Share picture</button><button id="finishedPost" class="button">Share with friends</button></div>
 </main>
 
 <main id="progress" class="page tabbed" hidden>
-  <header class="nav"><span></span><div class="segments"><a href="#">Log</a><a href="#progress" aria-current="page">Progress</a></div><a href="#settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a7.6 7.6 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L14 2.5h-4l-.3 2.4a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.3 2.4h4l.3-2.4a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z"/></svg></a></header>
-  <h1>Progress</h1>
+  <header class="nav"><h1>Progress</h1><a class="text" href="#">Log</a><a href="#settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a7.6 7.6 0 0 0 0-3.2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.8-1.6L14 2.5h-4l-.3 2.4a7.6 7.6 0 0 0-2.8 1.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3.2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.8 1.6l.3 2.4h4l.3-2.4a7.6 7.6 0 0 0 2.8-1.6l2.3 1 2-3.4z"/></svg></a></header>
   <p id="progressEmpty" class="under" hidden>Do a few sets and your progress shows up here.</p>
   <div id="progressBody">
-    <section><h2>Rested or tired</h2><div id="recovery"><div id="recoveryMove" class="figure"></div><div id="recoveryList"></div></div></section>
-    <section><header><h2>Strength</h2><label class="pick"><select id="strengthPick" aria-label="Exercise"></select></label></header><div id="strengthChart" class="chart"></div></section>
-    <section><h2>Sets per week</h2><div id="weekChart" class="chart"></div></section>
-    <section id="bests"><h2>Personal bests</h2><div id="bestList"></div></section>
-    <section><h2>Lifted in total</h2><p id="totalNumber"></p><p id="totalText" class="note"></p></section>
+    <section class="part"><h2>Rested or tired</h2><div id="recoveryList"></div></section>
+    <section class="part"><header><h2>Strength</h2><label class="pick"><select id="strengthPick" aria-label="Exercise"></select></label></header><div id="strengthChart" class="chart"></div></section>
+    <section class="part"><h2>Sets per week</h2><div id="weekChart" class="chart"></div></section>
+    <section id="bests" class="part"><h2>Personal bests</h2><div id="bestList"></div></section>
+    <section class="part"><h2>Lifted in total</h2><p id="totalNumber"></p><p id="totalText" class="note"></p></section>
   </div>
 </main>
 
 <main id="exercise" class="page" hidden>
-  <header class="nav tint"><button class="back" data-back="exercises"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Exercises</button><b></b><span></span></header>
-  <div class="stage tint"><h1></h1><p id="exMuscles"></p><div id="exMove" class="figure" hidden></div><p id="exHint" hidden>Drag to turn it around</p></div>
-  <section><h2>How to do it</h2><div id="exArt"></div><ol id="exSteps" class="steps"></ol></section>
-  <section><h2>Common mistakes</h2><dl id="exAvoid" class="mistakes"></dl></section>
-  <section><h2>Muscles</h2><div id="exBody" class="bodies"></div><p id="exKey" class="key"></p></section>
-  <section id="exHistory" hidden><h2>Your sets</h2><div class="group"></div></section>
-  <section id="exFriends"><h2>Friends</h2><div class="group"><a id="exBoard" class="row"><span>Leaderboard</span><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></a></div></section>
-  <section><h2>Filming it</h2><p id="exFilm"></p><p id="exFaint" class="note" hidden>This movement is small, so check the count afterwards.</p></section>
+  <header class="nav"><button class="back" data-back="exercises" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h1></h1></header>
+  <section id="exStrength" class="part" hidden><h2></h2><div id="exChart" class="chart"></div></section>
+  <section class="part"><h2>How to do it</h2><p id="exMuscles"></p><div class="stage"><div id="exMove" class="figure" hidden></div><p id="exHint" hidden>Drag to turn it around</p></div><div id="exArt"></div><ol id="exSteps" class="steps"></ol></section>
+  <section id="exFriends" class="part"><h2>Among your friends</h2><div id="exBoardTop"></div><a id="exBoard" class="link">See the leaderboard</a></section>
+  <section id="exHistory" class="part" hidden><h2>Your last sets</h2><dl class="all-sets"></dl></section>
+  <section class="part"><h2>Common mistakes</h2><dl id="exAvoid" class="mistakes"></dl></section>
+  <section class="part"><h2>Muscles</h2><div id="exBody" class="bodies"></div><p id="exKey" class="key"></p></section>
+  <section class="part"><h2>Filming it</h2><p id="exFilm"></p><p id="exFaint" class="note" hidden>This movement is small, so check the count afterwards.</p></section>
   <div class="actions"><button id="exPractise" class="button plain">Practise</button><button id="exRecord" class="button">Record a set</button></div>
 </main>
 
-<main id="new" class="page grouped" hidden>
-  <header class="nav solid"><button class="back text" data-back="">Cancel</button><b>New set</b><span></span></header>
+<main id="new" class="page" hidden>
+  <header class="nav"><button class="text first" data-back="">Cancel</button><h1>New set</h1></header>
   <div class="stage">
     <button id="newExercise" class="pickrow"></button>
     <div class="stepper">
@@ -157,10 +149,9 @@
 </main>
 
 <main id="done" class="page" hidden>
-  <header class="nav"><button class="icon" data-back="" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><b></b><span></span></header>
-  <h1></h1>
+  <header class="nav"><button class="back" data-back="" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><h1></h1></header>
   <div class="stage">
-    <div id="doneMove" class="figure"></div>
+    <div id="doneShape"></div>
     <dl id="doneStats" class="stats"></dl>
     <div id="doneReps" class="repbar" aria-hidden="true"></div>
   </div>
@@ -169,8 +160,8 @@
   <div class="actions"><button id="doneVideo" class="button plain">See video</button><button id="doneNext" class="button">Next set</button></div>
 </main>
 
-<main id="set" class="page grouped" hidden>
-  <header class="nav solid"><button class="back" data-back=""><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Log</button><b></b><button id="deleteSet" class="icon" aria-label="Delete set"><svg viewBox="0 0 24 24"><path d="M4 6.5h16M9 6.5V4h6v2.5M6 6.5 7 20h10l1-13.5M10 10.5v6M14 10.5v6"/></svg></button></header>
+<main id="set" class="page" hidden>
+  <header class="nav"><button class="back" data-back="" aria-label="Back to your training"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h1></h1><button id="deleteSet" class="icon" aria-label="Delete set"><svg viewBox="0 0 24 24"><path d="M4 6.5h16M9 6.5V4h6v2.5M6 6.5 7 20h10l1-13.5M10 10.5v6M14 10.5v6"/></svg></button></header>
   <div class="split">
     <div>
       <div id="player"><video id="playback" playsinline preload="auto"></video><canvas id="overlay"></canvas><button id="play" aria-label="Play"></button></div>
@@ -197,8 +188,8 @@
   </div>
 </main>
 
-<main id="settings" class="page grouped" hidden>
-  <header class="nav solid"><button class="back" data-back=""><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Log</button><b>Settings</b><span></span></header>
+<main id="settings" class="page" hidden>
+  <header class="nav"><button class="back" data-back="" aria-label="Back to your training"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h1>Settings</h1></header>
   <div id="settingsAccount" class="group"><a class="row" href="#account"><span>Friends account</span><b></b><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></a></div>
   <div class="group">
     <div class="row"><span>Weight unit</span><div id="settingsUnit" class="segments" role="group" aria-label="Weight unit"></div></div>
@@ -220,29 +211,26 @@
     <div class="row"><span>Saved on this phone</span><b id="storageText"></b></div>
     <button id="deleteAll" class="row danger">Delete all sets</button>
   </div>
-  <p class="foot">Sets and videos are only stored on this phone, except for the workouts you share with friends: those are on the Reps server too, without videos. Clearing Safari’s website data deletes them, so save the videos you like to Photos.</p>
+  <p class="foot">Sets and videos are only stored on this phone.<span id="footFriends"> Workouts you share with friends are on the Reps server too, without videos.</span> Clearing Safari’s website data deletes them, so save the videos you like to Photos.</p>
   <div id="install"><div class="group"><p class="row text">In Safari, tap Share, then Add to Home Screen.</p></div><p class="foot">Reps then opens full screen, works without internet, and Safari won’t clear your sets after a week away.</p></div>
   <p class="foot about">Reps gives general guidance, not medical advice. Stop if anything hurts.<br><br>Exercise drawings by <a href="https://github.com/everkinetic/data">Everkinetic</a>, adapted, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Moving figure from MakeHuman (CC0). Muscle map by react-native-body-highlighter. Tracking by MediaPipe, video by Mediabunny.</p>
 </main>
 
 <main id="friends" class="page tabbed" hidden>
-  <header class="nav"><a id="toPeople" href="#people" class="icon" aria-label="Your friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.7"/><path d="M2.5 19.5c.5-3.6 3-5.5 6.5-5.5s6 1.9 6.5 5.5M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.6c2 .8 3.2 2.5 3.5 4.9"/></svg></a><div class="segments"><a href="#friends">Feed</a><a href="#boards">Leaderboards</a></div><a id="toNews" href="#news" class="icon" aria-label="News"><svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/></svg></a></header>
-  <h1></h1>
+  <header class="nav"><h1></h1><a id="toOther" class="text"></a><a id="toPeople" href="#people" class="icon" aria-label="Your friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.7"/><path d="M2.5 19.5c.5-3.6 3-5.5 6.5-5.5s6 1.9 6.5 5.5M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.6c2 .8 3.2 2.5 3.5 4.9"/></svg></a><a id="toNews" href="#news" class="icon" aria-label="News"><svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/></svg></a></header>
   <div id="friendsBody"></div>
 </main>
 
 <main id="social" class="page" hidden>
-  <header class="nav"><button class="back" data-history><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Back</button><b></b><span id="socialAction"></span></header>
-  <h1></h1>
+  <header class="nav"><button class="back" data-history aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h1></h1><span id="socialAction"></span></header>
   <div id="socialBody"></div>
   <form id="commentForm" class="actions" hidden><textarea id="commentText" rows="1" maxlength="500" placeholder="Write a comment" aria-label="Comment"></textarea><button id="commentSend" class="button">Send</button></form>
 </main>
 
 <main id="problem" class="page" hidden>
-  <header class="nav"><span></span><b></b><span></span></header>
-  <h1>That didn’t work</h1>
+  <header class="nav"><h1>That didn’t work</h1></header>
   <p id="problemText" class="under" role="alert"></p>
-  <div class="stack"><button id="retry" class="button">Try again</button><a class="button plain" href="#">Back to log</a></div>
+  <div class="stack"><button id="retry" class="button">Try again</button><a class="button plain" href="#">Back to your training</a></div>
 </main>
 
 <nav id="tabs" aria-label="Main">
@@ -255,7 +243,7 @@
 </nav>
 
 <dialog id="picker">
-  <header class="nav solid"><button class="back text" id="pickCancel">Cancel</button><b>Choose exercise</b><span></span></header>
+  <header class="nav"><button class="text first" id="pickCancel">Cancel</button><h2>Choose exercise</h2></header>
   <div id="pickList"></div>
 </dialog>
 
