@@ -1,6 +1,6 @@
 // What a set says about how it went, and how it compares with the ones before. Plain functions, tested on their own.
 import { lowersFirst } from './movements.js';
-import { convert, formatWeight } from './settings.js';
+import { clock, convert, formatWeight } from './settings.js';
 import { weekStart } from './edit.js';
 
 const DAY = 86_400_000;
@@ -43,11 +43,16 @@ export const oneRep = set => set.weight && set.reps.length && set.reps.length <=
 
 /** Personal bests in this set, compared with all earlier sets of the exercise. The most impressive first. */
 export function records(set, all) {
-  if (!set.exercise || !set.reps.length) return [];
-  const before = all.filter(other => other.id !== set.id && other.exercise === set.exercise && other.createdAt < set.createdAt && other.reps.length);
+  if (!set.exercise || !(set.reps.length || set.seconds)) return [];
+  const before = all.filter(other => other.id !== set.id && other.exercise === set.exercise && other.createdAt < set.createdAt && (other.reps.length || other.seconds));
   if (!before.length) return [];
   const found = [], most = Math.max(...before.map(kilos)), close = (a, b) => Math.abs(a - b) < 0.05;
   if (set.weight && kilos(set) > most + 0.05) found.push({ kind: 'weight', title: 'Heaviest yet', text: `Up from ${formatWeight(before.find(other => close(kilos(other), most)).weight, before.find(other => close(kilos(other), most)).unit)}` });
+  if (set.seconds) {
+    const longest = Math.max(...before.filter(other => kilos(other) >= kilos(set) - 0.05).map(other => other.seconds ?? 0), 0);
+    if (longest && set.seconds > longest + 0.9) found.push({ kind: 'time', title: 'Longest yet', text: `Up from ${clock(longest)}` });
+    return found;
+  }
   const same = before.filter(other => kilos(other) >= kilos(set) - 0.05);
   if (same.length && set.reps.length > Math.max(...same.map(other => other.reps.length))) found.push({ kind: 'reps', title: set.weight ? 'Most reps at this weight' : 'Most reps yet', text: `Up from ${Math.max(...same.map(other => other.reps.length))}` });
   return found;

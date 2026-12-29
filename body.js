@@ -76,6 +76,10 @@ export function measure(world, visibility, picture = null, shape = 1) {
   /** How far one foot is in front of the other. Feet simply being wide apart don't count. */
   result.split = feet === null ? null : Math.abs(step[0] * across[2] - step[2] * across[0]) / (Math.hypot(across[0], across[2]) || 1);
 
+  /** How far the hands are to one side of the hips: positive to the left. */
+  const wide = Math.hypot(across[0], across[2]) || 1, hands = mid(at('wrist', 'L'), at('wrist', 'R')), centre = mid(at('hip', 'L'), at('hip', 'R'));
+  result.cross = result.hands === null ? null : ((hands.x - centre.x) * across[0] + (hands.z - centre.z) * across[2]) / wide;
+
   const shoulders = mid(at('shoulder', 'L'), at('shoulder', 'R')), hips = mid(at('hip', 'L'), at('hip', 'R'));
   /** 0 standing tall, 90 lying flat. The library makes up points it can't see, so half a body isn't enough. */
   const either = name => seen(name, 'L') || seen(name, 'R');

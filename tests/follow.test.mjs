@@ -37,7 +37,8 @@ function replay({ frames }, movement) {
 }
 const label = clip => `${clip.movement}${clip.fault ? `/${clip.fault}` : ''}@${clip.angle}`;
 
-for (const id of Object.keys(MOVEMENTS)) test(`${id}: counted at every speed, angle and frame rate`, () => {
+const COUNTED = Object.keys(MOVEMENTS).filter(id => MOVEMENTS[id].signal);
+for (const id of COUNTED) test(`${id}: counted at every speed, angle and frame rate`, () => {
   for (const seconds of [1.3, 2.4, 4.5]) for (const off of [-15, 0, 15]) for (const fps of [10, 25]) {
     const angle = Math.max(0, Math.min(90, MOVEMENTS[id].film[0] + off));
     assert.equal(perform(id, { seconds, angle, fps }).result.reps.length, 5, `${seconds} s, ${angle}°, ${fps} per second`);
@@ -45,7 +46,7 @@ for (const id of Object.keys(MOVEMENTS)) test(`${id}: counted at every speed, an
 });
 
 test('Small movements while getting ready are not reps', () => {
-  for (const id of Object.keys(MOVEMENTS)) {
+  for (const id of COUNTED) {
     const tracker = new SetTracker(id);
     for (let i = 0; i < 300; i++) tracker.update(measure(...points(POSES[id](0.06 + 0.05 * Math.sin(i / 9)), { angle: MOVEMENTS[id].film[0], noise: 0.012 })), i * 60);
     assert.equal(tracker.result().reps.length, 0, id);
@@ -97,7 +98,7 @@ test('A warning during a rep always means that check fails', () => {
 
 test('Recognising exact movements from other angles, with one side hidden', () => {
   let right = 0, all = 0;
-  for (const id of Object.keys(MOVEMENTS)) for (const off of [-12, 12]) {
+  for (const id of COUNTED.filter(id => !MOVEMENTS[id].manual)) for (const off of [-12, 12]) {
     const { result } = perform(id, { movement: null, angle: Math.max(0, Math.min(90, MOVEMENTS[id].film[0] + off)), reps: 3 });
     all++;
     if (result.movement === id) right++;

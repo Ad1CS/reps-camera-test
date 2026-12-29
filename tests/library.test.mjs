@@ -8,7 +8,7 @@ import { TEMPLATES } from '../templates.js';
 import { POSES } from './mannequin.mjs';
 
 test('Every exercise is complete', () => {
-  assert.ok(EXERCISES.length >= 160);
+  assert.ok(EXERCISES.length >= 320);
   assert.equal(new Set(EXERCISES.map(item => item.id)).size, EXERCISES.length);
   assert.equal(new Set(EXERCISES.map(item => item.name)).size, EXERCISES.length);
   for (const item of EXERCISES) {
@@ -16,15 +16,18 @@ test('Every exercise is complete', () => {
     for (const muscle of [item.muscle, ...item.others]) assert.ok(MUSCLES[muscle] && (BODY.front[muscle] || BODY.back[muscle]), `${item.id}: ${muscle}`);
     assert.ok(GEAR.includes(item.gear), `${item.id}: ${item.gear}`);
     assert.ok(item.steps.length >= 3 && item.steps.every(step => /^[A-Z].*[.]$/.test(step) && step.length < 95), `${item.id}: steps`);
-    for (const step of [1, 2]) assert.ok(fs.existsSync(new URL(`../img/${item.art}-${step}.svg`, import.meta.url)), `${item.id}: drawing ${step}`);
+    if (item.art !== '-') for (const step of [1, 2]) assert.ok(fs.existsSync(new URL(`../img/${item.art}-${step}.svg`, import.meta.url)), `${item.id}: drawing ${step}`);
   }
 });
 test('Every movement is complete, used, and can be recognised', () => {
   for (const [id, movement] of Object.entries(MOVEMENTS)) {
     assert.ok(withMovement(id).length, `${id} has no exercise`);
-    assert.ok(movement.checks.length && movement.avoid.length && movement.needs.length, id);
-    assert.ok(TEMPLATES.some(([name]) => name === id), `${id} has no template`);
-    assert.ok(POSES[id], `${id} has no test pose`);
+    assert.ok(movement.avoid.length && movement.needs.length, id);
+    const counted = !movement.timed && !movement.blind;
+    if (counted) assert.ok(movement.checks.length && POSES[id], `${id} has no checks or no test pose`);
+    else assert.ok(!movement.signal, `${id} isn't counted`);
+    if (movement.timed && !movement.blind) assert.ok(movement.hold, `${id} doesn't say when the clock runs`);
+    assert.equal(TEMPLATES.some(([name]) => name === id), counted && !movement.manual, `${id}: template`);
     assert.match(filming(id), /^Put the phone .* to your side|in front of you/);
   }
 });

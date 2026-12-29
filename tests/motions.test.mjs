@@ -15,22 +15,25 @@ const angle = (a, b, c) => Math.acos(Math.max(-1, Math.min(1, dot(norm(sub(a, b)
 /** Distance from a point to a line between two points. */
 const apart = (p, a, b) => { const d = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), d) / dot(d, d))); return length(sub(p, add(a, d, t))); };
 
+const HOLDS = EXERCISES.filter(({ id }) => MOTIONS[id].holds).map(({ id }) => id);
 test('Every exercise moves', () => {
   assert.deepEqual(EXERCISES.filter(({ id }) => !MOTIONS[id]).map(({ id }) => id), []);
-  none(({ frames }) => { const far = Math.max(...Object.keys(frames[0].points).filter(name => frames[0].points[name].length === 3).map(name => length(sub(frames[0].points[name], frames.at(-1).points[name])))); return far < 0.06 && `only ${far.toFixed(3)} m`; });
+  none(({ id, frames }) => { if (HOLDS.includes(id)) return false; const far = Math.max(...Object.keys(frames[0].points).filter(name => frames[0].points[name].length === 3).map(name => Math.max(...frames.map(frame => length(sub(frames[0].points[name], frame.points[name])))))); return far < 0.06 && `only ${far.toFixed(3)} m`; });
 });
 test('All numbers are real numbers', () => none(({ frames }) => frames.some(({ matrices, things }) => !matrices.every(Number.isFinite) || things.some(({ model }) => !model.every(Number.isFinite))) && 'not a number'));
 test('Hands and feet reach where they should be', () => none(({ frames }) => { const miss = worst(frames, frame => frame.short); return miss > 0.02 && `${miss.toFixed(3)} m short`; }));
-test('Nothing jumps from one moment to the next', () => none(({ frames }) => {
+test('Nothing jumps from one moment to the next', () => none(({ id, frames }) => {
+  // Running, throwing and jumping are simply faster.
+  const fast = MOTIONS[id].cycle || MOTIONS[id].lasts ? 0.26 : 0.075, turned = fast > 0.1 ? 0.5 : 0.8;
   for (let i = 1; i < frames.length; i++) for (const name of ['elbowL', 'elbowR', 'kneeL', 'kneeR', 'gripL', 'gripR', 'ankleL', 'ankleR', 'head', 'hips', 'toeL', 'toeR']) {
     const far = length(sub(frames[i].points[name], frames[i - 1].points[name]));
-    if (far > 0.075) return `${name} jumps ${far.toFixed(2)} m at ${(i / STEPS).toFixed(2)}`;
+    if (far > fast) return `${name} jumps ${far.toFixed(2)} m at ${(i / STEPS).toFixed(2)}`;
   }
   // Bones may turn quickly, but not flip over.
   for (let i = 1; i < frames.length; i++) for (let b = 0; b < skeleton.bones.length; b++) {
     const row = k => [0, 1, 2].map(r => frames[k].matrices[b * 12 + r * 4 + 0]);
     const other = k => [0, 1, 2].map(r => frames[k].matrices[b * 12 + r * 4 + 1]);
-    if (dot(row(i), row(i - 1)) < 0.8 || dot(other(i), other(i - 1)) < 0.8) return `${skeleton.bones[b]} flips at ${(i / STEPS).toFixed(2)}`;
+    if (dot(row(i), row(i - 1)) < turned || dot(other(i), other(i - 1)) < turned) return `${skeleton.bones[b]} flips at ${(i / STEPS).toFixed(2)}`;
   }
 }));
 test('Joints bend as far as people can', () => none(({ frames }) => {
@@ -43,13 +46,15 @@ test('Joints bend as far as people can', () => none(({ frames }) => {
 test('Feet stay above the floor', () => none(({ frames }) => { const low = Math.min(...frames.flatMap(({ points: p }) => ['toeL', 'toeR', 'heelL', 'heelR'].map(name => p[name][1]))); return low < -0.035 && `${low.toFixed(3)} m`; }));
 test('Both hands stay on the bar', () => none(({ gear, frames, id }) => {
   if (!['Barbell', 'Smith machine'].includes(gear)) return false;
+  if (id === 'zercher-squat') return false; // it rests on the elbows
   const wide = frames.map(({ points: p }) => length(sub(p.gripL, p.gripR))), change = Math.max(...wide) - Math.min(...wide);
   const tilt = worst(frames, ({ points: p }) => Math.abs(p.gripL[1] - p.gripR[1]));
   return (change > 0.03 && `grip changes by ${change.toFixed(3)} m`) || (tilt > 0.03 && 'the bar is not level');
 }));
 test('Bars and weights don’t pass through the head or the body', () => none(({ gear, frames, id }) => {
   // Exercises where one bar connects both hands.
-  if (!['Barbell', 'Smith machine'].includes(gear) && !['lat-pulldown', 'underhand-pulldown', 'straight-arm-pulldown', 'triceps-pushdown', 'reverse-pushdown', 'cable-curl', 'cable-upright-row', 'cable-front-raise', 'cable-shrug', 'lying-cable-extension', 'cable-preacher-curl', 'machine-preacher-curl', 'machine-curl'].includes(id)) return false;
+  if (!['Barbell', 'Smith machine'].includes(gear) && !['lat-pulldown', 'wide-lat-pulldown', 'wide-cable-row', 'cable-reverse-curl', 'underhand-pulldown', 'straight-arm-pulldown', 'triceps-pushdown', 'reverse-pushdown', 'cable-curl', 'cable-upright-row', 'cable-front-raise', 'cable-shrug', 'lying-cable-extension', 'cable-preacher-curl', 'machine-preacher-curl', 'machine-curl'].includes(id)) return false;
+  if (/^trap-bar|^zercher/.test(id)) return false; // you stand inside it, or hold it in your elbows
   for (const [i, { points: p, pose }] of frames.entries()) {
     if (pose.hands.L.empty || pose.hands.R.empty || pose.hands.L.open) continue;
     const middle = lerp(p.head, p.top, 0.55), far = apart(middle, p.gripL, p.gripR);

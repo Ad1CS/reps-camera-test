@@ -56,6 +56,22 @@ export function kettlebell(at, axis, down) {
 export const straightBar = (p, half = 0.3) => { const axis = norm(sub(p.gripL, p.gripR)), middle = lerp(p.gripL, p.gripR, 0.5); return rod(add(middle, axis, -half), add(middle, axis, half), 0.014); };
 export const handle = (at, axis) => rod(add(at, norm(axis), -0.065), add(at, norm(axis), 0.065), 0.016);
 
+/** A weight plate held in the hands. */
+export const plate = (at, axis, r = 0.19) => disc(at, axis, r, 0.045, PLATE);
+/** A bar you stand inside, with the handles at your sides. */
+export function trapBar(p) {
+  const y = (p.gripL[1] + p.gripR[1]) / 2, z = (p.gripL[2] + p.gripR[2]) / 2, ring = [[0.6, 0], [0.32, 0.34], [-0.32, 0.34], [-0.6, 0], [-0.32, -0.34], [0.32, -0.34]].map(([a, b]) => [a, y, z + b]);
+  return [...ring.flatMap((a, i) => rod(a, ring[(i + 1) % 6], 0.016)), ...[1, -1].flatMap(s => [...rod([s * 0.32, y, z - 0.34], [s * 0.32, y, z + 0.34], 0.017), ...rod([s * 0.6, y, z], [s * 0.96, y, z], 0.022), ...disc([s * 0.76, y, z], [1, 0, 0], 0.215, 0.045, PLATE)])];
+}
+/** A bar with one end in a joint on the floor. `hand`: where it's held, `far`: the joint. */
+export function landmine(hand, far) {
+  const way = norm(sub(hand, far));
+  return [...rod(far, add(hand, way, 0.1), 0.017), ...disc(add(hand, way, -0.2), way, 0.17, 0.045, PLATE), ...pad([far[0], 0.03, far[2]], [0.24, 0.24, 0.06])];
+}
+export const wheel = p => { const m = lerp(p.gripL, p.gripR, 0.5); return [...rod(add(m, [-0.15, 0, 0]), add(m, [0.15, 0, 0]), 0.016), ...disc(m, [1, 0, 0], 0.1, 0.05, { fill: 'dumbbell' })]; };
+/** Something soft that hangs or waves, through all points. */
+export const rope = (points, r = 0.012, more = {}) => points.slice(1).flatMap((point, i) => rod(points[i], point, r, { fill: 'dumbbell', ...more }));
+
 // ---------- Furniture ----------
 
 export const legs = (...feet) => feet.flatMap(([x, y, z]) => rod([x, 0, z], [x, y, z], 0.022));

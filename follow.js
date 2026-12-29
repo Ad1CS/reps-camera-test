@@ -24,8 +24,9 @@ for (const [movement, ...template] of TEMPLATES) {
 
 /** Follows one movement. `sided`: arms or legs work one at a time, so each side is counted on its own. */
 export class Follower {
-  constructor(movement, { sided = false, startsFar = false } = {}) {
+  constructor(movement, { sided = false, startsFar = false, without = [] } = {}) {
     this.movement = MOVEMENTS[movement];
+    this.checks = this.movement.checks.filter(check => !without.includes(check.id));
     this.posture = POSTURE[movement] ?? [-Infinity, Infinity];
     const { signal: [key, rest], swing } = this.movement;
     this.key = key;
@@ -127,7 +128,7 @@ export class Follower {
   /** Problems happening right now. The same rule as the verdict, so a warning always means a failed check. */
   #faults(m, startTime, time) {
     const start = this.#at(startTime);
-    return this.movement.checks.filter(check => {
+    return this.checks.filter(check => {
       if (check.at !== 'always' && check.at !== 'drift') return false;
       if (!Follower.#wrong(check, m, start)) return void delete this.faultSince[check.id];
       return time - (this.faultSince[check.id] ??= time) >= FAULT_MS;
@@ -139,7 +140,7 @@ export class Follower {
     const during = this.frames.filter(frame => frame.time >= rep.start && frame.time <= rep.end);
     rep.look = Object.fromEntries(LOOK.map(([key]) => [key, hardest[key]]));
     rep.results = {};
-    for (const check of this.movement.checks) {
+    for (const check of this.checks) {
       let good = null;
       if (check.at === 'range') {
         const best = Math.max(0, ...this.reps.map(other => other.range));
@@ -160,7 +161,7 @@ export class Follower {
   }
 
   #verdict(rep) {
-    const failed = this.movement.checks.find(check => rep.results[check.id] === false);
+    const failed = this.checks.find(check => rep.results[check.id] === false);
     rep.good = !failed;
     rep.cue = failed?.cue ?? null;
   }
@@ -169,7 +170,7 @@ export class Follower {
   finish() {
     const ranges = this.reps.map(rep => rep.range).sort((a, b) => a - b);
     const best = ranges[Math.floor((ranges.length - 1) * 0.85)];
-    const check = this.movement.checks.find(({ at }) => at === 'range');
+    const check = this.checks.find(({ at }) => at === 'range');
     if (check && this.reps.length > 1) for (const rep of this.reps) {
       rep.results.range = rep.range >= best * check.min;
       this.#verdict(rep);
@@ -179,7 +180,7 @@ export class Follower {
 
   summary() {
     const reps = this.finish();
-    const checks = this.movement.checks.map(check => {
+    const checks = this.checks.map(check => {
       const judged = reps.filter(rep => rep.results[check.id] !== null);
       return { ...check, judged: judged.length, good: judged.filter(rep => rep.results[check.id]).length };
     });
@@ -235,13 +236,16 @@ const SURE = 0.6, LIKELY = 0.4;
 /** How far ahead of the rest a match has to be: the weaker it is, the further. Tuned on films of real people. */
 const leadFor = fit => Math.max(0.05, (0.75 - fit) * 0.5);
 
+/** The movements that can be recognised. The others have to be chosen, because they look too much like these. */
+const KNOWN = Object.keys(MOVEMENTS).filter(id => !MOVEMENTS[id].manual && !MOVEMENTS[id].timed && !MOVEMENTS[id].blind);
+
 /** Follows a set live. Give it a movement, or null to recognise it. */
 export class SetTracker {
   constructor(movement = null, options = {}) {
     this.chosen = movement;
     this.movement = movement;
     this.smoother = new Smoother();
-    this.followers = Object.fromEntries((movement ? [movement] : Object.keys(MOVEMENTS)).map(id => [id, new Follower(id, options)]));
+    this.followers = Object.fromEntries((movement ? [movement] : KNOWN).map(id => [id, new Follower(id, options)]));
     this.raw = [];
     this.seen = [];
     this.votes = {};

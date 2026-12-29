@@ -35,8 +35,12 @@ const friendly = error => error?.name === 'QuotaExceededError'
 const pack = async value => value instanceof Blob ? { packed: await value.arrayBuffer(), type: value.type } : value;
 const unpack = value => value?.packed ? new Blob([value.packed], { type: value.type }) : value;
 
-/** `set` is everything about a set; `video` is { blob, frames }: the recording and the body measurements. */
+/**
+ * `set` is everything about a set; `video` is { blob, frames }: the recording and the body measurements, or null for
+ * a set that was only written down.
+ */
 export async function add(set, video) {
+  if (!video) return void await run(['sets'], 'readwrite', sets => sets.put({ ...set, video: false }));
   // The video goes first and on its own. When Safari refuses a file (in a private tab), a step that also stores
   // something else never ends, and everything after it waits forever.
   const write = blob => run(['videos'], 'readwrite', videos => videos.put({ id: set.id, ...video, blob }));

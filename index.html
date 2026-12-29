@@ -41,6 +41,61 @@
   <div id="browse"></div>
 </main>
 
+<main id="workouts" class="page tabbed" hidden>
+  <header class="nav"><span></span><b>Workouts</b><span></span></header>
+  <h1>Workouts</h1>
+  <section id="today"></section>
+  <section class="list"><header><h2>Mine</h2><a href="#edit-new">New</a></header><div id="mine"></div></section>
+  <section class="list"><header><h2>Plans</h2></header><div id="plans"></div></section>
+</main>
+
+<main id="workout" class="page" hidden>
+  <header class="nav"><button class="back" data-back="workouts"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Workouts</button><b></b><button id="workoutEdit" class="text"></button></header>
+  <h1></h1>
+  <p id="workoutAbout" class="under"></p>
+  <div id="workoutItems" class="items"></div>
+  <div class="actions"><button id="workoutStart" class="button">Start workout</button></div>
+</main>
+
+<main id="edit" class="page grouped" hidden>
+  <header class="nav solid"><button class="back text" data-back="workouts">Cancel</button><b></b><span></span></header>
+  <div class="group"><label class="row"><span>Name</span><input id="editName" type="text" maxlength="40" autocomplete="off" placeholder="My workout"></label></div>
+  <div id="editItems"></div>
+  <div class="stack"><button id="editAdd" class="button plain">Add exercise</button><button id="editDelete" class="button plain danger" hidden>Delete workout</button></div>
+  <p id="editNote" class="foot" role="status"></p>
+  <div class="actions"><button id="editSave" class="button">Save</button></div>
+</main>
+
+<main id="go" class="page grouped" hidden>
+  <header class="nav solid"><button class="back" data-back="workouts" aria-label="Back to all workouts"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg><span id="goTime"></span></button><b></b><button id="goCancel" class="text">Discard</button></header>
+  <div id="goItems"></div>
+  <div class="stack"><button id="goAdd" class="button plain">Add exercise</button></div>
+  <div class="actions tall"><div class="rest" hidden></div><button id="goFinish" class="button">Finish workout</button></div>
+</main>
+
+<main id="finished" class="page" hidden>
+  <header class="nav"><button class="icon" data-back="" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><b></b><span></span></header>
+  <h1></h1>
+  <p id="finishedDay" class="under"></p>
+  <div class="stage"><div id="finishedMove" class="figure"></div><dl id="finishedStats" class="stats three"></dl></div>
+  <dl id="finishedFacts" class="facts"></dl>
+  <div id="finishedList" class="items"></div>
+  <div class="actions"><button id="finishedShare" class="button">Share picture</button></div>
+</main>
+
+<main id="progress" class="page tabbed" hidden>
+  <header class="nav"><span></span><b>Progress</b><span></span></header>
+  <h1>Progress</h1>
+  <p id="progressEmpty" class="under" hidden>Do a few sets and your progress shows up here.</p>
+  <div id="progressBody">
+    <section><h2>Rested or tired</h2><div id="recovery"><div id="recoveryMove" class="figure"></div><div id="recoveryList"></div></div></section>
+    <section><header><h2>Strength</h2><label class="pick"><select id="strengthPick" aria-label="Exercise"></select></label></header><div id="strengthChart" class="chart"></div></section>
+    <section><h2>Sets per week</h2><div id="weekChart" class="chart"></div></section>
+    <section id="bests"><h2>Personal bests</h2><div id="bestList"></div></section>
+    <section><h2>Lifted in total</h2><p id="totalNumber"></p><p id="totalText" class="note"></p></section>
+  </div>
+</main>
+
 <main id="exercise" class="page" hidden>
   <header class="nav tint"><button class="back" data-back="exercises"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>Exercises</button><b></b><span></span></header>
   <div class="stage tint"><h1></h1><p id="exMuscles"></p><div id="exMove" class="figure" hidden></div><p id="exHint" hidden>Drag to turn it around</p></div>
@@ -67,12 +122,13 @@
   </div>
   <div id="recent" class="chips"></div>
   <div class="rest" hidden></div>
-  <div class="group">
+  <div id="newOptions" class="group">
     <div class="row"><span>Countdown</span><div id="timerChoice" class="segments" role="group" aria-label="Countdown in seconds"></div></div>
+    <label class="row"><span>Raise a hand to start<small>And to stop. Hold it up for a second</small></span><input id="byHand" type="checkbox" role="switch"></label>
     <label class="row"><span>Record sound<small>Pauses your music while filming</small></span><input id="sound" type="checkbox" role="switch"></label>
   </div>
   <p id="newTip" class="foot"></p>
-  <div class="actions"><button id="openCamera" class="button">Open camera</button></div>
+  <div class="actions"><button id="justLog" class="button plain">Just log it</button><button id="openCamera" class="button">Open camera</button></div>
 </main>
 
 <main id="live" hidden>
@@ -108,7 +164,7 @@
     <div id="doneReps" class="repbar" aria-hidden="true"></div>
   </div>
   <div class="rest" hidden></div>
-  <dl id="doneFacts"></dl>
+  <dl id="doneFacts" class="facts"></dl>
   <div class="actions"><button id="doneVideo" class="button plain">See video</button><button id="doneNext" class="button">Next set</button></div>
 </main>
 
@@ -125,10 +181,11 @@
       <div class="group">
         <button id="setExercise" class="row"><span>Exercise</span><b></b><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
         <div class="row"><label for="setWeight">Weight</label><span class="amount"><input id="setWeight" type="text" inputmode="decimal" autocomplete="off" maxlength="6"><span id="setUnit" class="segments" role="group" aria-label="Unit"></span></span></div>
-        <div class="row"><span id="repCount"></span><span class="pair"><button id="removeRep">Remove</button><button id="addRep">Add here</button></span></div>
+        <div class="row" id="timeRow" hidden><label for="setTime">Time</label><span class="amount"><input id="setTime" type="text" inputmode="numeric" autocomplete="off" maxlength="6"></span></div>
+        <div class="row" id="repRow"><span id="repCount"></span><span class="pair"><button id="removeRep">Remove</button><button id="addRep">Add here</button></span></div>
       </div>
       <dl id="setFacts" class="group" hidden></dl>
-      <div class="stack">
+      <div class="stack" id="videoStack">
         <div id="making" hidden><p id="makingText"></p><progress id="makingBar" max="1" value="0"></progress></div>
         <button id="make" class="button">Make video</button>
         <button id="shareVideo" class="button" hidden>Save or share</button>
@@ -153,6 +210,11 @@
   </div>
   <p class="foot">Accurate is slower. Use it if the lines jump around.</p>
   <div class="group">
+    <button id="backup" class="row"><span>Back up<small>Saves your sets and workouts to a file, without videos</small></span></button>
+    <label class="row"><span>Restore<small>Adds what’s in a backup file</small></span><input id="restore" type="file" accept="application/json,.json"><b class="link" aria-hidden="true">Choose file</b></label>
+  </div>
+  <p id="backupNote" class="foot" role="status"></p>
+  <div class="group">
     <div class="row"><span>Saved on this phone</span><b id="storageText"></b></div>
     <button id="deleteAll" class="row danger">Delete all sets</button>
   </div>
@@ -169,15 +231,22 @@
 </main>
 
 <nav id="tabs" aria-label="Main">
+  <a id="going" href="#go" hidden><span></span><b>Continue</b></a>
   <a href="#" data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></svg>Log</a>
+  <a href="#workouts" data-tab="workouts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 5.5l1 1 1.5-2M4 11.5l1 1 1.5-2M4 17.5l1 1 1.5-2"/></svg>Workouts</a>
   <a href="#new" class="rec" aria-label="Record a set"><i></i></a>
   <a href="#exercises" data-tab="exercises"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 10v4M5.5 7.5v9M18.5 7.5v9M21.5 10v4M5.5 12h13"/></svg>Exercises</a>
+  <a href="#progress" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5h16M4 15l5-5 4 3 7-8"/></svg>Progress</a>
 </nav>
 
 <dialog id="picker">
   <header class="nav solid"><button class="back text" id="pickCancel">Cancel</button><b>Choose exercise</b><span></span></header>
   <div id="pickList"></div>
 </dialog>
+
+<dialog id="logSheet" class="sheet"><h2 id="logTitle"></h2><p id="logText"></p>
+  <div class="stepper"><button id="logLess" aria-label="Less"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><label><input id="logValue" type="text" inputmode="numeric" autocomplete="off" maxlength="6"><span id="logUnit"></span></label><button id="logMore" aria-label="More"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div>
+  <button id="logWatch" class="button plain" hidden></button><button id="logSave" class="button">Save set</button><button class="button plain close">Cancel</button></dialog>
 
 <dialog id="confirm" class="alert"><h2 id="confirmTitle"></h2><p id="confirmText"></p><div><button id="confirmNo" autofocus>Cancel</button><button id="confirmYes" class="danger"></button></div></dialog>
 

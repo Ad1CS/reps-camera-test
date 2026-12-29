@@ -2,8 +2,9 @@
 import { $, make } from './dom.js';
 import { exercise as find } from './library.js';
 import { effort, records, tempoText } from './insights.js';
-import { formatNumber, save } from './settings.js';
-import { numbers } from './log.js';
+import { clock, formatNumber, save } from './settings.js';
+import { numbers } from './setlog.js';
+import { active } from './workouts.js';
 import { figure } from './player.js';
 import { dropReps } from './repbar.js';
 import { startRest } from './rest.js';
@@ -48,9 +49,11 @@ export async function open(id) {
   const item = find(set.exercise), page = $('done');
   page.querySelector('h1').textContent = item.name;
   const judged = set.reps.some(rep => rep.good !== undefined && !rep.manual);
-  $('doneStats').replaceChildren(...numbers([[set.reps.length, set.reps.length === 1 ? 'rep' : 'reps'], ...(set.weight ? [[formatNumber(set.weight), set.unit]] : []),
+  $('doneStats').replaceChildren(...numbers([set.seconds ? [clock(set.seconds), 'time'] : [set.reps.length, set.reps.length === 1 ? 'rep' : 'reps'], ...(set.weight ? [[formatNumber(set.weight), set.unit]] : []),
     ...(judged ? [[set.reps.filter(rep => rep.good !== false).length, 'good form']] : [])]));
   showFacts($('doneFacts'), facts(set, all));
+  $('doneVideo').textContent = set.video === false ? 'Change' : 'See video';
+  $('doneNext').textContent = active() ? 'Back to workout' : 'Next set';
   return true;
 }
 
@@ -67,4 +70,4 @@ export function start() {
 }
 
 $('doneVideo').addEventListener('click', () => { location.hash = `set-${set.id}`; });
-$('doneNext').addEventListener('click', () => { save({ exercise: set.exercise, weight: set.weight, unit: set.unit }); location.hash = 'new'; });
+$('doneNext').addEventListener('click', () => { save({ exercise: set.exercise, weight: set.weight, unit: set.unit }); location.hash = active() ? 'go' : 'new'; });

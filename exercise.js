@@ -1,10 +1,11 @@
 // One exercise: how it's done, what goes wrong, which muscles work and what you've lifted.
 import { $, make } from './dom.js';
 import { exercise as find } from './library.js';
-import { MOVEMENTS, filming } from './movements.js';
+import { MOVEMENTS, filming, isBlind, isTimed } from './movements.js';
 import { bodies, drawing, muscleNames } from './art.js';
 import { heaviest } from './edit.js';
-import { dayName, setText } from './log.js';
+import { dayName } from './log.js';
+import { setText } from './setlog.js';
 import { save } from './settings.js';
 import { unlock } from './voice.js';
 import { figure } from './player.js';
@@ -43,15 +44,18 @@ export async function openExercise(id) {
   $('exAvoid').replaceChildren(...movement.avoid.flatMap(([wrong, fix]) => [make('dt', { textContent: wrong }), make('dd', { textContent: fix })]));
   $('exBody').innerHTML = bodies([item.muscle], item.others);
   $('exKey').replaceChildren(make('span', { className: 'main', textContent: main }), ...others.map(name => make('span', { textContent: name })));
-  $('exFilm').textContent = filming(item.movement);
+  const blind = isBlind(item.movement);
+  $('exFilm').textContent = blind ? 'The camera can’t follow this one well enough. Write your sets down instead.' : filming(item.movement);
+  $('exPractise').hidden = blind || isTimed(item.movement);
+  $('exRecord').textContent = blind ? 'Log a set' : 'Record a set';
   $('exFaint').hidden = !movement.faint;
 
   const sets = (await store.all()).filter(set => find(set.exercise)?.id === item.id);
   $('exHistory').hidden = !sets.length;
   if (sets.length) {
-    const [best] = heaviest(sets);
+    const [best] = isTimed(item.movement) ? [...sets].sort((a, b) => (b.seconds ?? 0) - (a.seconds ?? 0)) : heaviest(sets);
     const line = (set, label) => make('a', { className: 'row', href: `#set-${set.id}` }, make('span', { textContent: label }), make('b', { textContent: setText(set) }));
-    $('exHistory').querySelector('.group').replaceChildren(...(best ? [line(best, 'Heaviest')] : []), ...sets.slice(0, 5).map(set => line(set, dayName(set.createdAt))));
+    $('exHistory').querySelector('.group').replaceChildren(...(best ? [line(best, isTimed(item.movement) ? 'Longest' : 'Heaviest')] : []), ...sets.slice(0, 5).map(set => line(set, dayName(set.createdAt))));
   }
   return true;
 }

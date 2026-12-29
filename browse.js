@@ -1,6 +1,6 @@
 // The list of all exercises with search and filters. Used by the Exercises tab and by the exercise picker.
 import { $, make } from './dom.js';
-import { GEAR, MUSCLES, search } from './library.js';
+import { AREAS, EXERCISES, GEAR, MUSCLES, search } from './library.js';
 import { thumb } from './art.js';
 
 const GLASS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></svg>'.replace(/\.(\d)00/g, '.$1');
@@ -18,7 +18,7 @@ function list(holder, row, top = null) {
     node.addEventListener('change', draw);
     return node;
   };
-  const muscle = select('All muscles', Object.entries(MUSCLES));
+  const muscle = select('All muscles', Object.entries(AREAS).filter(([area]) => EXERCISES.some(item => item.area === area)));
   const gear = select('All equipment', GEAR.map(name => [name, name]));
   const items = make('div', { className: 'items' });
   holder.replaceChildren(make('div', { className: 'finder' }, field, make('label', {}, muscle), make('label', {}, gear)), items);
@@ -30,7 +30,7 @@ function list(holder, row, top = null) {
     let group = null;
     for (const exercise of found) {
       // Headings help when looking through everything; search results are already in the best order.
-      if (!input.value && !muscle.value && exercise.muscle !== group) nodes.push(make('h3', { textContent: MUSCLES[group = exercise.muscle] }));
+      if (!input.value && !muscle.value && exercise.area !== group) nodes.push(make('h3', { textContent: AREAS[group = exercise.area] }));
       nodes.push(row(exercise));
     }
     items.replaceChildren(...nodes);

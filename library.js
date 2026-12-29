@@ -1,3 +1,5 @@
+import { MORE } from './library-more.js';
+
 // Every exercise in the app. Each is one of the movements in movements.js, which decides how it's counted and judged.
 // The first exercise of a movement is the one suggested when the app recognises that movement.
 
@@ -6,10 +8,13 @@ export const MUSCLES = {
   biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', abs: 'Abs', obliques: 'Obliques',
   quads: 'Quads', hamstrings: 'Hamstrings', glutes: 'Glutes', calves: 'Calves', adductors: 'Inner thighs',
 };
-export const GEAR = ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Smith machine', 'Bodyweight', 'Kettlebell', 'Band'];
+export const GEAR = ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Smith machine', 'Bodyweight', 'Kettlebell', 'Band', 'Plate', 'Landmine', 'Ball', 'Cardio machine'];
+/** The headings in the list: the main muscle, or one of these. */
+export const AREAS = { ...MUSCLES, full: 'Full body', cardio: 'Cardio' };
 
 // id | name | movement | main muscle | other muscles | equipment | drawing | steps, separated by /
-// `one` after the movement: arms or legs work one at a time.
+// After the movement: `one` when arms or legs work one at a time, `full` for the whole body, `no:` leaves out a
+// check that doesn't fit this exercise. `-` instead of a drawing: only the animation shows it.
 const TABLE = `
 bench-press | Bench press | press | chest | triceps shoulders | Barbell | bench-press | Lie with your eyes under the bar and your feet flat on the floor. / Grip slightly wider than your shoulders and pull your shoulder blades together. / Lower the bar to the middle of your chest. / Press up until your arms are straight.
 incline-bench-press | Incline bench press | press | chest | shoulders triceps | Barbell | incline-bench-press | Set the bench to about 30 degrees. / Grip slightly wider than your shoulders. / Lower the bar to your upper chest. / Press straight up, not forward.
@@ -185,25 +190,30 @@ ab-rollout | Ab rollout | rollout | abs | shoulders back | Barbell | ab-rollout-
 side-bend | Dumbbell side bend | sidebend | obliques | abs | Dumbbell | side-bend-with-dumbbell | Hold one dumbbell at your side. / Bend straight towards it. / Pull yourself up past the middle. / Do all reps, then change sides.
 `;
 
-export const EXERCISES = TABLE.trim().split('\n').filter(Boolean).map(line => {
+const ALL = (TABLE + MORE).trim().split('\n').filter(Boolean).map(line => {
   const [id, name, movement, muscle, others, gear, art, steps] = line.split('|').map(part => part.trim());
-  const [kind, one] = movement.split(' ');
+  const [kind, ...marks] = movement.split(' ');
   // Dumbbell presses are usually pushed up from the chest first, while a barbell starts with straight arms.
-  return { id, name, movement: kind, sided: one === 'one', startsFar: kind === 'press' && gear === 'Dumbbell', muscle, others: others ? others.split(' ') : [], gear, art, steps: steps.split(' / ') };
+  return { id, name, movement: kind, sided: marks.includes('one'), without: marks.filter(mark => mark.startsWith('no:')).map(mark => mark.slice(3)), area: marks.includes('full') ? 'full' : kind === 'cardio' ? 'cardio' : muscle, startsFar: kind === 'press' && gear === 'Dumbbell', muscle, others: others ? others.split(' ') : [], gear, art, steps: steps.split(' / ') };
 });
+
+const ORDER = Object.keys(AREAS);
+/** In the order of the headings, and as in the tables within each. */
+export const EXERCISES = [...ALL].sort((a, b) => ORDER.indexOf(a.area) - ORDER.indexOf(b.area));
 
 const BY_ID = new Map(EXERCISES.map(exercise => [exercise.id, exercise]));
 /** Names from before the library existed, so old sets keep working. */
 const OLD = { squat: 'back-squat', pushup: 'push-up', curl: 'dumbbell-curl', press: 'dumbbell-shoulder-press', lunge: 'dumbbell-lunge' };
 export const exercise = id => BY_ID.get(id) ?? BY_ID.get(OLD[id]) ?? null;
 
-export const withMovement = movement => EXERCISES.filter(item => item.movement === movement);
+export const withMovement = movement => ALL.filter(item => item.movement === movement);
 
 /** What people type, and what it means here. */
 const WORDS = {
   flies: 'fly', flys: 'fly', flyes: 'fly', flye: 'fly', butterfly: 'pec', dumbell: 'dumbbell', dumbel: 'dumbbell', db: 'dumbbell', bb: 'barbell', kb: 'kettlebell',
   rdl: 'romanian', ohp: 'overhead', lats: 'lat', pecs: 'chest', delts: 'shoulder', bis: 'biceps', bicep: 'biceps', tris: 'triceps', tricep: 'triceps', quad: 'quads',
   hams: 'hamstrings', hamstring: 'hamstrings', glute: 'glute', bum: 'glutes', butt: 'glutes', calf: 'cal', calves: 'cal', stomach: 'abs', core: 'abs', legs: 'leg', skullcrusher: 'skull', skullcrushers: 'skull',
+  ohs: 'overhead squat', running: 'treadmill', run: 'treadmill', bike: 'bike', spinning: 'bike', rower: 'rowing', skipping: 'rope', planks: 'plank', trx: 'inverted', hyperextension: 'back extension', hyperextensions: 'back extension', stairmaster: 'stair', crosstrainer: 'elliptical', assault: 'air',
   pulldowns: 'pulldown', pullup: 'pull up', pullups: 'pull up', pushup: 'push up', pushups: 'push up', chinup: 'chin up', situp: 'crunch', situps: 'crunch', military: 'overhead', bench: 'bench', split: 'split', rows: 'row',
 };
 
@@ -211,9 +221,9 @@ const WORDS = {
 export function search(text, { muscle = '', gear = '' } = {}) {
   const words = text.toLowerCase().split(/[\s-]+/).filter(Boolean).flatMap(word => (WORDS[word] ?? word).split(' '));
   const matches = EXERCISES.filter(item => {
-    if (muscle && item.muscle !== muscle) return false;
+    if (muscle && item.area !== muscle && !(item.muscle === muscle && item.area !== 'cardio')) return false;
     if (gear && item.gear !== gear) return false;
-    const all = [item.name, MUSCLES[item.muscle], item.gear, ...item.others.map(m => MUSCLES[m])].join(' ').toLowerCase().replaceAll('-', ' ');
+    const all = [item.name, MUSCLES[item.muscle], AREAS[item.area], item.gear, ...item.others.map(m => MUSCLES[m])].join(' ').toLowerCase().replaceAll('-', ' ');
     return words.every(word => all.includes(word) || (word.length > 3 && word.endsWith('s') && all.includes(word.slice(0, -1))));
   });
   // Names that start with what was typed come first.

@@ -6,7 +6,10 @@ import { exercise as find, withMovement } from './library.js';
 import { BodyArt } from './bodyart.js';
 import { showReps } from './repbar.js';
 import { stopRest } from './rest.js';
-import { MOVEMENTS, lowersFirst } from './movements.js';
+import { MOVEMENTS, isTimed, lowersFirst } from './movements.js';
+import { HoldTracker } from './hold.js';
+import { RaisedHand, canStopByHand } from './gesture.js';
+import { active, setActive } from './workouts.js';
 import { SetTracker } from './follow.js';
 import { placement } from './placement.js';
 import { defaultTrim } from './edit.js';
@@ -16,12 +19,14 @@ import { beep, clank, fanfare, hush, say, unlock } from './voice.js';
 import * as store from './store.js';
 
 const FEEDBACK_MS = 2200;
+const GONE_MS = 8000; // nobody in the picture for this long after a set means it's over
 
 const art = new BodyArt(camera.ctx);
 
 let phase = 'idle'; // idle, countdown, recording, saving
 let ready = false, chosen = null, tracker = null, recording = null, countdownTimer = 0, startedAt = 0;
 let lastRep = null, shownCount = -1, onError = null, current = 0;
+let hold = null, hand = new RaisedHand(), lastSeen = 0, announced = 0;
 let record = 0, beaten = false; // the most reps done with at least this weight, and whether this set has passed it
 
 function message(text, kind = '') {
@@ -76,9 +81,15 @@ export function angleLabel(movement, points, measured) {
 function onFrame({ points, measured, now }) {
   if (phase !== 'recording') {
     art.draw(points, now);
-    if (phase === 'idle') message(placement(points, measured, chosen?.movement) ?? 'Ready when you are');
+    if (phase !== 'idle' || !ready) return;
+    const raised = settings.byHand ? hand.update(points, now) : 0;
+    if (raised === 1) return startCountdown();
+    message(raised ? 'Keep it up' : placement(points, measured, chosen?.movement) ?? (settings.byHand ? 'Raise one hand to start' : 'Ready when you are'));
     return;
   }
+  if (points) lastSeen = now;
+  $('score').textContent = clock((now - startedAt) / 1000);
+  if (hold) return onHold(points, measured, now);
 
   const { movement, count, state, measured: smooth, rep, justFound } = tracker.update(measured, now);
   if (rep) {
@@ -88,7 +99,6 @@ function onFrame({ points, measured, now }) {
   art.draw(points, now, { movement, labels: movement && points ? angleLabel(movement, points, smooth) : [] });
   showRail(movement, state);
   showReps($('liveReps'), tracker.follower?.reps ?? [], { animate: true });
-  $('score').textContent = clock((now - startedAt) / 1000);
   if (!chosen) $('liveName').textContent = movement ? MOVEMENTS[movement].name : 'Watching…';
   showCount(count);
 
@@ -103,10 +113,29 @@ function onFrame({ points, measured, now }) {
     const spoken = best ? `${count}. New best` : rep.good ? String(count) : `${count}. ${rep.cue}`;
     say(justFound && !chosen ? `${MOVEMENTS[movement].name}. ${spoken}` : spoken, { always: true });
   }
+  // One raised hand stops it, but never in the middle of a rep.
+  if (count && (now - lastSeen > GONE_MS || (settings.byHand && canStopByHand(movement) && !state?.moving && hand.update(points, now) === 1))) return finish();
   if (lastRep?.best && now - lastRep.at < FEEDBACK_MS) return message('New best', 'best');
   if (lastRep && !lastRep.good && now - lastRep.at < FEEDBACK_MS) return message(lastRep.cue, 'fix');
   const problem = placement(points, measured, movement);
   message(problem ?? (movement ? '' : 'Do a rep and I’ll work out the exercise'));
+}
+
+/** A position that is held: the count becomes a clock. */
+function onHold(points, measured, now) {
+  const { holding, seconds } = hold.update(measured, now), whole = Math.floor(seconds);
+  art.draw(points, now, { movement: chosen.movement });
+  const text = clock(holding ? seconds : hold.seconds);
+  if ($('count').textContent !== text) $('count').textContent = text;
+  if (holding) {
+    if (whole >= announced + 10) { announced = whole - whole % 10; say(String(announced), { always: true }); }
+    if (record && whole > record && !beaten) { beaten = true; fanfare(); }
+    return message(beaten ? 'Longest yet' : '', beaten ? 'best' : '');
+  }
+  announced = 0;
+  if (hold.seconds > 3 && now - lastSeen > GONE_MS) return finish();
+  if (hold.seconds > 3 && settings.byHand && canStopByHand(chosen.movement) && hand.update(points, now) === 1) return finish();
+  message(placement(points, measured, chosen.movement) ?? 'Get into position');
 }
 
 // ---------- Countdown and recording ----------
@@ -152,17 +181,24 @@ function startRecording() {
   recorder.addEventListener('stop', () => { if (phase === 'recording') finish(); });
   recorder.start(1000);
   recording = { recorder, stopped };
-  tracker = new SetTracker(chosen?.movement ?? null, chosen ?? undefined);
+  hold = chosen && isTimed(chosen.movement) ? new HoldTracker(chosen.movement) : null;
+  tracker = hold ? null : new SetTracker(chosen?.movement ?? null, chosen ?? undefined);
+  hand = new RaisedHand();
+  hand.used = true; // the hand that started it has to come down first
+  announced = 0;
   lastRep = null;
   beaten = false;
   shownCount = -1;
   art.reset();
   showReps($('liveReps'), []);
-  startedAt = performance.now();
+  startedAt = lastSeen = performance.now();
   phase = 'recording';
-  $('count').hidden = $('liveReps').hidden = false;
+  $('count').hidden = false;
+  $('liveReps').hidden = !!hold;
+  $('count').classList.toggle('clock', !!hold);
   $('score').className = 'on';
-  showCount(0);
+  if (hold) $('count').textContent = '0:00';
+  else showCount(0);
   beep(1320, 0.35);
   showControls();
 }
@@ -186,27 +222,40 @@ async function finish() {
     const { duration, width, height } = await inspect(blob);
     // The recording's last picture is from the moment it was stopped, which ties both clocks together.
     const toVideo = time => Math.max(0, time - stoppedAt + duration * 1000);
-    const { movement, confidence, reps, maybe } = tracker.result();
+    const { movement, confidence, reps, maybe } = hold ? { movement: chosen.movement, confidence: 1, reps: [], maybe: [] } : tracker.result();
+    const held = hold?.best && { start: toVideo(hold.best.start) / 1000, end: Math.min(toVideo(hold.best.end) / 1000, duration) };
     const inVideo = reps.map(rep => ({
       start: toVideo(rep.start) / 1000, hard: toVideo(rep.hard) / 1000, end: Math.min(toVideo(rep.end) / 1000, duration), good: rep.good, cue: rep.cue,
       ...pace(rep),
     }));
     const set = {
       id: crypto.randomUUID(), createdAt: Date.now(), exercise: chosen?.id ?? await likely(movement), movement, confidence, maybe, chosen: !!chosen,
-      weight: settings.weight, unit: settings.unit, reps: inVideo, trim: defaultTrim(inVideo, duration),
+      weight: settings.weight, unit: settings.unit, reps: inVideo, trim: held ? { start: Math.max(0, held.start - 1.5), end: Math.min(duration, held.end + 1.5) } : defaultTrim(inVideo, duration),
+      ...(hold ? { seconds: Math.round(hold.seconds), hold: held } : {}), ...joinWorkout(chosen?.id),
       duration, width, height, size: blob.size, thumb: null,
     };
-    set.thumb = await thumbnail(blob, inVideo[0]?.hard ?? duration / 2).catch(() => null);
-    const frames = tracker.raw.map(([time, measured]) => [Math.round(toVideo(time)), measured && Object.fromEntries(
+    set.thumb = await thumbnail(blob, inVideo[0]?.hard ?? (held ? (held.start + held.end) / 2 : duration / 2)).catch(() => null);
+    const frames = (hold ?? tracker).raw.map(([time, measured]) => [Math.round(toVideo(time)), measured && Object.fromEntries(
       Object.entries(measured).map(([key, value]) => [key, value === null ? null : Math.round(value * 1000) / 1000]))]);
     await store.add(set, { blob, frames });
     store.protect();
     phase = 'idle';
     // Something to celebrate, unless there's still something to sort out first.
-    if (visit === current) location.replace(`#${set.chosen && inVideo.length ? 'done' : 'set'}-${set.id}`);
+    if (visit === current) location.replace(`#${set.chosen && (inVideo.length || set.seconds) ? 'done' : 'set'}-${set.id}`);
   } catch (error) {
     fail(error.message);
   }
+}
+
+/** A set filmed during a workout belongs to it, also when the exercise wasn't planned. */
+function joinWorkout(exercise) {
+  const going = active();
+  if (!going || !exercise) return {};
+  if (!going.items.some(item => item.exercise === exercise)) {
+    going.items.push({ exercise, sets: 1, goal: isTimed(find(exercise).movement) ? 30 : 10 });
+    setActive(going);
+  }
+  return { workout: going.id };
 }
 
 const short = value => value ? Math.round(value * 1000) / 1000 : null;
@@ -220,7 +269,7 @@ async function findRecord() {
   if (!chosen) return;
   const kilos = convert(settings.weight, settings.unit, 'kg') - 0.05;
   const sets = (await store.all()).filter(set => find(set.exercise)?.id === chosen.id && convert(set.weight, set.unit, 'kg') >= kilos);
-  if (mine === current) record = Math.max(0, ...sets.map(set => set.reps.length));
+  if (mine === current) record = Math.max(0, ...sets.map(set => isTimed(chosen.movement) ? set.seconds ?? 0 : set.reps.length));
 }
 
 /** A recognised movement still has many exercises. The one done most recently is the best guess, then the most common. */
@@ -241,7 +290,9 @@ export function open(newOnError) {
   onError = newOnError;
   phase = 'idle';
   ready = false;
-  tracker = null;
+  tracker = hold = null;
+  hand = new RaisedHand();
+  $('count').classList.remove('clock');
   chosen = find(settings.exercise);
   $('liveName').textContent = chosen?.name ?? 'Any exercise';
   $('score').textContent = formatWeight(settings.weight, settings.unit);

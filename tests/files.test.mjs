@@ -15,7 +15,7 @@ test('Everything the app loads is available offline', () => {
 test('Every word in the page is readable by screen readers: buttons have names', () => {
   for (const [button] of read('index.html').matchAll(/<button[^>]*>(?:(?!<\/button>)[\s\S])*<\/button>/g)) {
     const text = button.replace(/<[^>]+>/g, '').trim();
-    const filled = /id="(newExercise|setExercise|voice|timer|confirmYes)"/.test(button);
+    const filled = /id="(workoutEdit|logWatch|newExercise|setExercise|voice|timer|confirmYes)"/.test(button);
     assert.ok(text || /aria-label=/.test(button) || filled, button);
   }
 });

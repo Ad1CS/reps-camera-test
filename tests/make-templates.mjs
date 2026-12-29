@@ -10,7 +10,7 @@ const { describe } = await import('../follow.js');
 const rows = clips('lite').filter(clip => !clip.fault).map(clip => [clip.movement, ...describe(clip.frames.filter(Boolean))]);
 // The tracking library sees movements as smaller than they are, more so for some people than others. The exact
 // movement is the other extreme, and real people fall in between.
-for (const id of Object.keys(MOVEMENTS)) {
+for (const id of Object.keys(MOVEMENTS).filter(id => MOVEMENTS[id].signal && !MOVEMENTS[id].manual)) {
   const frames = Array.from({ length: 30 }, (_, i) => measure(...points(POSES[id]((1 - Math.cos(i / 30 * Math.PI * 2)) / 2), { angle: MOVEMENTS[id].film[0] })));
   rows.push([id, ...describe(frames)]);
 }

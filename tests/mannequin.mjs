@@ -101,6 +101,17 @@ export const POSES = {
   crunch: d => ({ pelvis: [0, 0.1, 0], lean: mix(-88, -44, d), upper: [140, 40], fore: [230, -20], thigh: [130, 6], shin: [-35, 4] }),
   legraise: d => ({ pelvis: [0, 1.1, 0], upper: [176, 10], fore: 'up', thigh: [mix(2, 92, d), 4], shin: [mix(0, 78, d), 3] }),
   sidebend: d => ({ side: mix(-2, 32, d), upper: [2, 8], fore: [4, 5] }),
+  twist: d => { const z = mix(38, -38, d); return { ...seated, lean: -26, upper: { l: [48, z], r: [48, -z] }, fore: { l: [70, z], r: [70, -z] } }; },
+  quadruped: d => ({ pelvis: [0, 0.5, 0], lean: 86, upper: [84, 4], fore: 'down', thigh: { l: [mix(0, -88, d), 3], r: [0, 3] }, shin: { l: [mix(-88, -90, d), 2], r: [-88, 2] } }),
+  tip: d => ({ pelvis: [0.42 * Math.sin(rad(56 * d)), 0.1 + 0.42 * Math.cos(rad(56 * d)), 0], lean: 56 * d, upper: [40, 10], fore: [110, 0], thigh: [-56 * d, 4], shin: [-88, 2] }),
+  hyper: d => ({ pelvis: [0, 0.95, 0], lean: 88, upper: [60, 12], fore: [80, 0], thigh: [mix(4, -90, d), 5], shin: [mix(4, -90, d), 4] }),
+  legside: d => ({ thigh: { l: [0, mix(3, 40, d)], r: [0, 3] }, shin: { l: [0, mix(2, 40, d)], r: [0, 2] }, upper: [20, 25], fore: [80, -10] }),
+  climb: d => ({ pelvis: [0, 0.42, 0], lean: 72, upper: [76, 5], fore: 'down', thigh: { l: [mix(-72, 44, d), 3], r: [-72, 3] }, shin: { l: [mix(-72, -76, d), 2], r: [-72, 2] } }),
+  jack: d => ({ thigh: [0, mix(3, 22, d)], shin: [0, mix(2, 22, d)], upper: [6, mix(8, 160, d)], fore: [8, mix(8, 166, d)] }),
+  burpee: d => ({ pelvis: [0, mix(0.94, 0.3, d), 0], lean: mix(0, 82, d), upper: [mix(160, 78, d), 8], fore: [mix(168, 80, d), 4], thigh: [mix(0, -80, d), 4], shin: [mix(0, -82, d), 3] }),
+  lift: d => ({ pelvis: [0, mix(0.6, 0.94, d), 0], lean: mix(56, 0, d), thigh: [mix(66, 0, d), 6], shin: [mix(-26, 0, d), 4], upper: mixDir([56, 8], [52, 12], d), fore: d < 0.5 ? mixDir([56, 4], [90, 4], d * 2) : mixDir([90, 4], [168, 6], d * 2 - 1) }),
+  thruster: d => ({ pelvis: [0, standOn(76 * (1 - d), 26 * (1 - d)), 0], lean: mix(20, 0, d), ...standLegs(1 - d, 76, 26), upper: mixDir([62, 10], [172, 10], d), fore: mixDir([172, 6], [176, 6], d) }),
+  slam: d => ({ pelvis: [0, mix(0.98, 0.62, d), 0], lean: mix(-4, 62, d), thigh: [mix(0, 62, d), 6], shin: [mix(0, -20, d), 4], upper: [mix(172, 58, d), 8], fore: [mix(176, 60, d), 2] }),
 };
 
 /** Somewhere between two poses, for walking up to a machine and getting into position. */

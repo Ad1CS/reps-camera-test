@@ -5,6 +5,8 @@ import { count, formatNumber, save, settings } from './settings.js';
 import { BARS } from './plates.js';
 import { settings as camera } from './camera.js';
 import { clank, unlock } from './voice.js';
+import { makeBackup, readBackup } from './backup.js';
+import { shareFile } from './card.js';
 import * as store from './store.js';
 
 export async function openSettings() {
@@ -26,4 +28,20 @@ $('deleteAll').addEventListener('click', async () => {
   if (!await confirm('Delete all sets?', 'All sets and videos are removed for good. Videos you saved to Photos are kept.', 'Delete')) return;
   await store.removeAll();
   openSettings();
+});
+$('backup').addEventListener('click', async () => {
+  $('backupNote').textContent = 'Keep the file in iCloud Drive or send it to yourself.';
+  await shareFile(await makeBackup());
+});
+$('restore').addEventListener('change', async () => {
+  const [file] = $('restore').files;
+  $('restore').value = '';
+  if (!file) return;
+  try {
+    const added = await readBackup(file);
+    $('backupNote').textContent = added ? `${count(added, 'set')} added.` : 'Everything in this backup was already here.';
+    openSettings();
+  } catch (error) {
+    $('backupNote').textContent = error.message;
+  }
 });

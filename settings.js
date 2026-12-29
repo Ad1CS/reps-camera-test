@@ -4,7 +4,7 @@ const COUNTDOWNS = [3, 5, 10];
 
 const defaults = () => ({
   unit: /^en-(US|LR)/.test(globalThis.navigator?.language ?? '') ? 'lb' : 'kg',
-  weight: 0, exercise: '', voice: true, sound: false, countdown: 5, clank: true, bar: 0, rest: 120, facing: 'environment', model: 'Fast',
+  weight: 0, exercise: '', voice: true, sound: false, countdown: 5, clank: true, bar: 0, rest: 120, byHand: true, facing: 'environment', model: 'Fast',
 });
 
 function load() {

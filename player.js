@@ -158,7 +158,7 @@ class Player {
     // It turns into place once when the page opens.
     const arrive = still.matches || posing ? 0 : (1 - this.entered) ** 3 * 50, view = turn + this.swing + arrive + (motion.turns?.(this.phase) ?? 0);
     if (this.camera?.turn !== view) this.camera = fit({ ...motion, view: [view, tilt] }, body.skeleton, canvas.width / canvas.height);
-    const { t, doing } = posing ? { t: this.phase, doing: 'pose' } : position(this.phase, { lowers, quick: motion.quick });
+    const { t, doing } = posing || motion.cycle ? { t: this.phase, doing: motion.holds ? 'hold on' : 'pose' } : position(this.phase, { lowers, quick: motion.quick });
     this.#tell(doing);
     // Working muscles glow while they lift.
     this.glow = (this.glow ?? 0) + ((doing === 'lift' || doing === 'hold' ? 1 : 0) - (this.glow ?? 0)) * 0.12;
@@ -169,7 +169,7 @@ class Player {
 
   /** When to breathe: in on the way down, out on the way up. */
   #tell(doing) {
-    const text = !this.playing || this.scene.motion.quick ? '' : { lower: 'Breathe in', lift: 'Breathe out' }[doing];
+    const text = !this.playing || this.scene.motion.quick ? '' : { lower: 'Breathe in', lift: 'Breathe out', 'hold on': 'Keep breathing', pose: '' }[doing];
     if (text !== undefined && this.breath.textContent !== text) this.breath.textContent = text;
   }
 

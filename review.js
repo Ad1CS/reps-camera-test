@@ -1,13 +1,14 @@
 // One saved set: play it with the graphics on top, correct it, and turn it into a video to share.
 import { $, make as element } from './dom.js';
 import { exercise as find, withMovement } from './library.js';
-import { MOVEMENTS } from './movements.js';
+import { MOVEMENTS, isTimed } from './movements.js';
+import { parseTime } from './setlog.js';
 import { recount } from './follow.js';
 import { pickExercise } from './browse.js';
 import { drawOverlay, title } from './overlay.js';
 import { addRep, defaultTrim, moveTrim, removeRep } from './edit.js';
 import { canExport, fileName, makeVideo } from './export.js';
-import { count, parseWeight } from './settings.js';
+import { clock, count, parseWeight } from './settings.js';
 import { facts, showFacts } from './done.js';
 import { pace } from './record.js';
 import { choices, confirm } from './dialog.js';
@@ -48,6 +49,7 @@ function follow() {
 }
 
 function showTimeline() {
+  if (!source.blob) return;
   const at = time => `${time / set.duration * 100}%`;
   const { start, end } = set.trim;
   $('kept').style.left = $('trimStart').style.left = at(start);
@@ -94,6 +96,9 @@ async function showAsk() {
 function show() {
   $('set').querySelector('.nav > b').textContent = find(set.exercise)?.name ?? 'Set';
   $('setExercise').querySelector('b').textContent = find(set.exercise)?.name ?? 'Choose';
+  $('repRow').hidden = isTimed(set.movement);
+  $('timeRow').hidden = !isTimed(set.movement);
+  $('addRep').textContent = source.blob ? 'Add here' : 'Add';
   $('repCount').textContent = count(set.reps.length, 'rep');
   $('removeRep').disabled = !set.reps.length;
   $('removeRep').textContent = selected >= 0 ? `Remove rep ${selected + 1}` : 'Remove';
@@ -172,6 +177,7 @@ $('marks').addEventListener('click', event => {
   if (mark && event.detail === 0) select(Number(mark.dataset.rep));
 });
 $('addRep').addEventListener('click', () => {
+  if (!source.blob) return change({ reps: [...set.reps, { manual: true }] });
   const reps = addRep(set.reps, video.currentTime);
   if (reps === set.reps) return notice('There’s already a rep here. Move along the video first.');
   notice('');
@@ -194,6 +200,11 @@ $('setExercise').addEventListener('click', choose);
 /** Sets the exercise and, if it moves differently, counts the reps again. */
 function setExercise(id) {
   const item = find(id), before = find(set.exercise);
+  if (isTimed(item.movement) !== isTimed(set.movement)) return notice(isTimed(set.movement) ? 'This set has a time. Pick an exercise that is held or done for time.' : 'This set has reps. Pick an exercise that is counted.');
+  if (isTimed(item.movement) || !source.blob) {
+    change({ exercise: id, movement: item.movement, chosen: true });
+    return void showAsk();
+  }
   selected = -1;
   const sameCount = before && before.movement === item.movement && before.sided === item.sided;
   // Sets from before the library existed don't have the measurements needed to count again.
@@ -221,6 +232,16 @@ $('setWeight').addEventListener('change', () => {
   }
   notice('');
   change({ weight });
+});
+$('setTime').addEventListener('change', () => {
+  const seconds = parseTime($('setTime').value);
+  if (seconds === null) {
+    $('setTime').value = clock(set.seconds ?? 0);
+    return notice('Enter a time like 1:30.');
+  }
+  $('setTime').value = clock(seconds);
+  notice('');
+  change({ seconds });
 });
 $('deleteSet').addEventListener('click', async () => {
   if (!await confirm('Delete this set?', 'The set and its video are removed for good.', 'Delete')) return;
@@ -297,23 +318,27 @@ export async function open(id) {
   const mine = ++visit;
   const [found, data] = await Promise.all([store.get(id), store.video(id)]);
   if (mine !== visit) return true;
-  if (!found || !data) return false;
-  [set, source] = [found, data];
-  url = URL.createObjectURL(source.blob);
-  video.src = url;
-  video.addEventListener('loadedmetadata', () => { if (mine === visit) video.currentTime = set.reps[0]?.hard ?? set.trim.start; }, { once: true });
+  if (!found || (!data && found.video !== false)) return false;
+  [set, source] = [found, data ?? { blob: null }];
+  const filmed = !!source.blob;
+  $('player').hidden = $('timeline').hidden = $('videoStack').hidden = !filmed;
+  $('set').querySelector('.split').classList.toggle('single', !filmed);
+  $('setTime').value = clock(set.seconds ?? 0);
+  url = filmed ? URL.createObjectURL(source.blob) : null;
+  if (filmed) video.src = url;
+  video.addEventListener('loadedmetadata', () => { if (mine === visit) video.currentTime = set.reps[0]?.hard ?? (set.hold ? (set.hold.start + set.hold.end) / 2 : set.trim.start); }, { once: true });
   selected = -1;
   finished = null;
   $('track').dataset.onMark = '';
   $('setWeight').value = set.weight || '';
   choices($('setUnit'), [['kg', 'kg'], ['lb', 'lb']], set.unit, unit => change({ unit }));
   const faint = MOVEMENTS[set.movement]?.faint;
-  notice(!set.reps.length && set.chosen ? 'No reps counted. Play the video and tap Add here after each one.' : faint ? 'This is a small movement, so check the count.' : '');
+  notice(!set.reps.length && set.chosen && !isTimed(set.movement) ? 'No reps counted. Play the video and tap Add here after each one.' : faint ? 'This is a small movement, so check the count.' : '');
   showMaking(false);
   show();
   showAsk();
   cancelAnimationFrame(loop);
-  follow();
+  if (filmed) follow();
   return true;
 }
 
@@ -324,7 +349,7 @@ export function close() {
   video.pause();
   video.removeAttribute('src');
   video.load();
-  URL.revokeObjectURL(url);
+  if (url) URL.revokeObjectURL(url);
   cancelAnimationFrame(loop);
   set = source = null;
 }

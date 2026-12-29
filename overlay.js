@@ -74,12 +74,15 @@ export function drawOverlay(ctx, width, height, set, time) {
     ctx.textAlign = 'left';
     ctx.fillText(value, left - unit * 1.2, line + shift);
   };
-  if (roll < 1) number(String(count - 1), -unit * 22 * roll, 1 - roll);
-  number(String(count), roll < 1 ? unit * 22 * (1 - roll) : 0, roll);
+  // A position that was held shows its time instead of a count.
+  const { hold } = set, held = hold ? clamp(time - hold.start, 0, hold.end - hold.start) : 0, main = hold ? clock(held) : String(count);
+  if (hold) number(main, 0, 1);
+  else if (roll < 1) number(String(count - 1), -unit * 22 * roll, 1 - roll);
+  if (!hold) number(main, roll < 1 ? unit * 22 * (1 - roll) : 0, roll);
   ctx.restore();
   ctx.font = `700 ${tallNumber}px ${FONT}`;
   // Room for the final count, so nothing moves when it reaches two digits.
-  const beside = left + Math.max(ctx.measureText('0'.repeat(String(set.reps.length).length)).width, ctx.measureText(String(count)).width) + unit * 2.4;
+  const beside = left + Math.max(ctx.measureText('0'.repeat(String(set.reps.length).length)).width, ctx.measureText(main).width) + unit * 2.4;
 
   const name = title(set);
   let size = 6.4;
@@ -87,20 +90,20 @@ export function drawOverlay(ctx, width, height, set, time) {
   size *= Math.min(1, (right - beside) / ctx.measureText(name).width);
   text(size, 600, name, beside, line - unit * 9.6);
   text(6.4, 400, formatWeight(set.weight, set.unit), beside, line - unit * 0.9);
-  text(6.4, 400, clock(elapsed), right, line - unit * 0.9, 'right');
+  if (!hold) text(6.4, 400, clock(elapsed), right, line - unit * 0.9, 'right');
 
   // One segment per rep. The current one fills up as the rep is done.
-  const total = set.reps.length;
+  const total = hold ? 1 : set.reps.length;
   if (total) {
     ctx.shadowColor = 'transparent';
     const gap = Math.min(unit * 0.9, (right - left) / total / 5), high = unit * 1.1, y = bottom - high;
     const each = (right - left - gap * (total - 1)) / total;
     for (let i = 0; i < total; i++) {
-      const x = left + i * (each + gap), filled = i < count ? 1 : i === count ? progress : 0;
+      const x = left + i * (each + gap), filled = hold ? held / Math.max(hold.end - hold.start, 0.1) : i < count ? 1 : i === count ? progress : 0;
       ctx.fillStyle = 'rgba(255,255,255,.34)';
       ctx.fillRect(x, y, each, high);
       // Blue for a good rep, white for one to work on.
-      ctx.fillStyle = set.reps[i].good === false && i < count ? '#fff' : BLUE;
+      ctx.fillStyle = !hold && set.reps[i].good === false && i < count ? '#fff' : BLUE;
       if (filled) ctx.fillRect(x, y, each * filled, high);
     }
   }

@@ -32,7 +32,7 @@ function message(text, kind = '') {
 }
 
 function showChecks(results) {
-  const html = movement.checks.map(check => {
+  const html = tracker.follower.checks.map(check => {
     const result = results?.[check.id];
     const [cls, state] = result === true ? ['ok', 'good'] : result === false ? ['bad', 'needs work'] : ['open', 'not judged yet'];
     return `<li class="${cls}" aria-label="${check.label}: ${state}">${ICONS[cls]}${check.label}</li>`;

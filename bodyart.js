@@ -73,7 +73,7 @@ export class BodyArt {
     const torso = Math.hypot(...[0, 1].map(k => (at(11)[k] + at(12)[k] - at(23)[k] - at(24)[k]) / 2)), unit = Math.max(Math.min(width, height) / 200, Math.min(torso / 22, Math.min(width, height) / 74));
     ctx.lineCap = ctx.lineJoin = 'round';
 
-    const key = movement && MOVEMENTS[movement].signal[0];
+    const key = movement && MOVEMENTS[movement].signal?.[0]; // nothing moves in a position that's held
     if (trail && key) this.#path(this.#tip(points, LEG_MACHINES.includes(movement) ? 'ankle' : key), now, unit, width, height);
 
     const working = key ? WORKING[key] ?? ARMS : [], has = (list, [a, b]) => list.some(([c, d]) => a === c && b === d);

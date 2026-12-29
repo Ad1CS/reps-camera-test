@@ -295,11 +295,109 @@ export const MOVEMENTS = {
     checks: [FULL],
     avoid: [['Hips sagging', 'Squeeze your glutes and only go as far as you can hold it.'], ['Pulling back with your arms', 'Pull your ribs towards your hips to come back.']],
   },
+  twist: {
+    name: 'Twist', signal: ['cross', 'high'], swing: 0.22, film: [10, 'hip'], needs: ARMS, manual: true,
+    checks: [FULL],
+    avoid: [['Moving only your arms', 'Turn your ribs and let your arms follow.'], ['Going too fast', 'Stop for a moment on each side.']],
+  },
+  quadruped: {
+    name: 'Leg lift on all fours', signal: ['hip', 'low'], swing: 24, film: [85, 'floor'], needs: ['shoulder', 'hip', 'knee'], manual: true,
+    checks: [FULL],
+    avoid: [['Lower back arching', 'Stop the leg earlier and tighten your stomach.'], ['Hips turning', 'Keep both hip bones pointing at the floor.']],
+  },
+  tip: {
+    name: 'Nordic curl', signal: ['lean', 'low'], swing: 22, film: [85, 'floor'], needs: ['shoulder', 'hip', 'knee'], manual: true,
+    checks: [FULL],
+    avoid: [['Bending at the hips', 'Keep one straight line from your knees to your head.'], ['Dropping', 'Go only as far as you can control, and a little further every week.']],
+  },
+  hyper: {
+    name: 'Reverse hyperextension', signal: ['hip', 'low'], swing: 40, film: [85, 'hip'], needs: ['shoulder', 'hip', 'knee'], manual: true,
+    checks: [FULL],
+    avoid: [['Swinging your legs', 'Lift for one second and lower for two.'], ['Going too high', 'Stop when your legs are in line with your body.']],
+  },
+  legside: {
+    name: 'Leg raise to the side', signal: ['knees', 'low'], swing: 0.12, film: [10, 'hip'], needs: ['hip', 'knee'], manual: true,
+    checks: [FULL],
+    avoid: [['Leaning away', 'Keep your upper body still and lift the leg a little less.'], ['Toes pointing up', 'Keep your toes pointing forward.']],
+  },
+
+  // ---------- Whole body ----------
+  climb: {
+    name: 'Mountain climber', signal: ['hip', 'high'], swing: 26, film: [80, 'floor'], needs: ['shoulder', 'hip', 'knee'], manual: true,
+    checks: [FULL],
+    avoid: [['Hips going up', 'Keep them as low as in a plank.'], ['Losing your breath', 'Breathe out with every second step.']],
+  },
+  jack: {
+    name: 'Jumping jack', signal: ['arm', 'low'], swing: 60, film: [5, 'hip'], needs: ['shoulder', 'elbow', 'hip'], manual: true,
+    checks: [FULL],
+    avoid: [['Landing hard', 'Stay on the balls of your feet with soft knees.'], ['Half arms', 'Bring your hands all the way above your head.']],
+  },
+  burpee: {
+    name: 'Burpee', signal: ['lean', 'low'], swing: 45, film: [70, 'hip'], needs: ['shoulder', 'hip'], manual: true,
+    checks: [FULL],
+    avoid: [['Hips sagging on the floor', 'Tighten your stomach before you jump your feet back.'], ['Going too fast too soon', 'Find a pace you can keep until the end.']],
+  },
+  lift: {
+    name: 'Clean or snatch', signal: ['wristRise', 'low'], swing: 0.8, film: [45, 'hip'], needs: ARMS, manual: true,
+    checks: [FULL],
+    avoid: [['Pulling with your arms early', 'Keep them straight until your hips have opened.'], ['The weight swinging away', 'Keep it close enough to brush your shirt.']],
+  },
+  thruster: {
+    name: 'Thruster', signal: ['reach', 'low'], swing: 0.3, film: [45, 'hip'], needs: ARMS, manual: true,
+    checks: [FULL],
+    avoid: [['Pressing too early', 'Finish standing up first, then push.'], ['Elbows dropping', 'Keep them high during the squat.']],
+  },
+  slam: {
+    name: 'Ball slam', signal: ['reach', 'high'], swing: 0.5, film: [60, 'hip'], needs: ARMS, manual: true,
+    checks: [FULL],
+    avoid: [['Rounding your back to pick it up', 'Bend your knees and keep your chest up.'], ['Only using your arms', 'Bend at the hips and throw with your whole body.']],
+  },
+
+  // ---------- Held or done for time. `hold`: what has to be true for the clock to run ----------
+  plank: {
+    name: 'Plank', timed: true, hold: [['lean', 48, 125], ['line', 146, 181]], film: [80, 'floor'], needs: ['shoulder', 'hip'], checks: [],
+    avoid: [['Hips sagging', 'Squeeze your glutes and pull your ribs down.'], ['Hips too high', 'Make one straight line from head to heels.'], ['Holding your breath', 'Breathe slowly and steadily.']],
+  },
+  sideplank: {
+    name: 'Side plank', timed: true, hold: [['lean', 42, 125]], film: [10, 'floor'], needs: ['shoulder', 'hip'], checks: [],
+    avoid: [['Hips dropping', 'Push the floor away and lift them again.'], ['Rolling forward', 'Stack your shoulders above each other.']],
+  },
+  hang: {
+    name: 'Hang', timed: true, hold: [['reach', 0.22, 2], ['lean', -1, 35]], film: [20, 'chest'], needs: ARMS, checks: [],
+    avoid: [['Shoulders up at your ears', 'Pull them down a little and keep them there.'], ['Swinging', 'Tighten your stomach and cross your feet.']],
+  },
+  wallsit: {
+    name: 'Wall sit', timed: true, hold: [['knee', 50, 132], ['lean', -1, 35]], film: [80, 'hip'], needs: LEGS, checks: [],
+    avoid: [['Sliding up', 'Keep your knees at right angles.'], ['Hands on your thighs', 'Let your legs do the work.']],
+  },
+  stillhold: {
+    name: 'Hold', timed: true, hold: [], film: [80, 'floor'], needs: ['shoulder', 'hip'], checks: [],
+    avoid: [['Holding your breath', 'Breathe slowly and steadily.'], ['Holding on too long', 'Stop when you lose the position. Good seconds count, bad ones don’t.']],
+  },
+  cardio: {
+    name: 'Cardio', timed: true, blind: true, film: [70, 'hip'], needs: ['shoulder', 'hip'], checks: [],
+    avoid: [['Starting too fast', 'The first minutes should feel easy.'], ['Leaning on the machine', 'Hold on only for balance.']],
+  },
+
+  // ---------- Too small for the camera ----------
+  wrist: {
+    name: 'Wrist curl', blind: true, film: [60, 'hip'], needs: ARMS, checks: [],
+    avoid: [['Going too heavy', 'Use a weight you can move slowly through the full range.'], ['Moving your whole arm', 'Keep everything above the joint still.']],
+  },
+  rotation: {
+    name: 'Shoulder rotation', blind: true, film: [15, 'chest'], needs: ARMS, checks: [],
+    avoid: [['Elbow leaving your side', 'Hold a folded towel between your elbow and your body.'], ['Going too heavy', 'These are small muscles. Light and slow is right.']],
+  },
 };
 
 /** Movements that begin by letting the weight down. The others begin by lifting it. */
 const LOWERING = new Set(['squat', 'legpress', 'lunge', 'hinge', 'press', 'pushup', 'dip', 'benchfly', 'pullover', 'overheadtriceps', 'skullcrusher', 'sidebend', 'rollout']);
 export const lowersFirst = movement => LOWERING.has(movement);
+
+/** Everything that is timed instead of counted. */
+export const isTimed = movement => !!MOVEMENTS[movement]?.timed;
+/** The camera can't see these well enough to count or time them. */
+export const isBlind = movement => !!MOVEMENTS[movement]?.blind;
 
 const HEIGHT = { floor: 'on the floor', bench: 'at bench height', hip: 'at hip height', chest: 'at chest height' };
 

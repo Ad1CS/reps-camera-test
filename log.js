@@ -2,7 +2,9 @@
 import { $, make } from './dom.js';
 import { MUSCLES, exercise as find } from './library.js';
 import { thumb } from './art.js';
-import { count, formatNumber, formatWeight, settings } from './settings.js';
+import { count, formatNumber, settings } from './settings.js';
+import { numbers, setText } from './setlog.js';
+import { past } from './workouts.js';
 import { totals, weekStart } from './edit.js';
 import { records, streak, week as daysOf } from './insights.js';
 import { figure } from './player.js';
@@ -18,12 +20,9 @@ export function dayName(time) {
   const date = new Date(time), thisYear = date.getFullYear() === new Date().getFullYear();
   return date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...(thisYear ? {} : { year: 'numeric' }) });
 }
-export const setText = set => set.weight ? `${formatWeight(set.weight, set.unit)} × ${set.reps.length}` : count(set.reps.length, 'rep');
-/** Big numbers with a small word under each. */
-export const numbers = list => list.map(([number, label]) => make('div', {}, make('dt', { textContent: label }), make('dd', { textContent: number })));
 
 function clip(set, best) {
-  const link = make('a', { href: `#set-${set.id}` });
+  const link = make('a', { href: `#set-${set.id}`, className: set.video === false ? 'plain' : '' });
   link.setAttribute('aria-label', `Set: ${setText(set)}${best ? ', a personal best' : ''}`);
   if (set.thumb) {
     const url = URL.createObjectURL(set.thumb);
@@ -62,14 +61,16 @@ export async function openLog() {
   showDays(daysOf(sets));
 
   const days = group(sets, set => new Date(set.createdAt).toDateString()), best = new Set(sets.slice(0, 200).filter(set => records(set, sets).length).map(set => set.id));
+  const names = new Map(past().map(workout => [workout.id, workout]));
   $('history').replaceChildren(...[...days.values()].map(day => {
+    const workouts = [...new Set(day.map(set => set.workout))].filter(id => names.has(id)).map(id => make('a', { className: 'did', href: `#finished-${id}`, textContent: names.get(id).name }));
     const inOrder = [...day].reverse();
     const byExercise = group(inOrder, set => find(set.exercise)?.id ?? '');
     return make('section', { className: 'day' },
-      make('header', {}, make('h2', { textContent: dayName(day[0].createdAt) }), make('span', { textContent: count(day.length, 'set') })),
+      make('header', {}, make('h2', { textContent: dayName(day[0].createdAt) }), make('span', { textContent: count(day.length, 'set') })), ...(workouts.length ? [make('p', { className: 'dids' }, ...workouts)] : []),
       ...[...byExercise.values()].map(list => {
         const item = find(list[0].exercise);
-        const top = list.reduce((best, set) => set.weight > best.weight || (set.weight === best.weight && set.reps.length > best.reps.length) ? set : best);
+        const top = list.reduce((best, set) => set.weight > best.weight || (set.weight === best.weight && (set.seconds ?? set.reps.length) > (best.seconds ?? best.reps.length)) ? set : best);
         const text = make('span', {}, make('b', { textContent: item?.name ?? 'Unknown exercise' }), make('span', { textContent: list.length > 1 ? `Best: ${setText(top)}` : '' }));
         return make('div', { className: 'done' },
           make('a', { href: item ? `#exercise-${item.id}` : `#set-${list[0].id}` }, thumb(item), text),

@@ -37,7 +37,7 @@ const data = await page.evaluate(async () => {
     figure.draw(frame, frame.things, camera, STUDIO, 5.4);
     pen.drawImage(big, i % THUMB.across * THUMB.size, Math.floor(i / THUMB.across) * THUMB.size, THUMB.size, THUMB.size);
   });
-  return sheet.toDataURL('image/webp', 0.74);
+  return sheet.toDataURL('image/webp', 0.62);
 });
 fs.writeFileSync(path.join(root, 'thumbs.webp'), Buffer.from(data.split(',')[1], 'base64'));
 console.log('thumbs.webp', Math.round(fs.statSync(path.join(root, 'thumbs.webp')).size / 1000), 'KB');

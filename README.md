@@ -4,9 +4,11 @@ A web app for the gym: it films your sets, counts the reps, checks your form and
 Everything happens on the phone. Videos are never uploaded, and the page blocks all connections except to its own files.
 
 - **Log:** every workout with its videos, and the muscles trained this week.
-- **Record:** choose from 166 exercises or let the app recognise the movement. It counts out loud, then lets you correct the result and export an MP4 with the count burned in.
+- **Workouts:** ready-made plans and your own, with every set ticked off, a rest timer, and a picture to share at the end. It suggests the plan whose muscles are rested.
+- **Record:** choose from 326 exercises or let the app recognise the movement. Raise a hand to start and stop. It counts out loud or times a hold, then lets you correct the result and export an MP4 with the count burned in. Sets can also be written down without filming.
+- **Progress:** strength over time, sets per week, personal bests, and which muscles are still tired.
 - **Exercises:** a moving figure that shows each one from any side with the working muscles in red, steps, common mistakes, and practice with live corrections.
-- Works offline, in light and dark, and can be added to the Home Screen.
+- Works offline, can be added to the Home Screen, and backs up to a file.
 
 It gives general guidance and doesn't replace a coach or medical advice.
 
@@ -14,8 +16,12 @@ It gives general guidance and doesn't replace a coach or medical advice.
 
 | File | What it does |
 |---|---|
-| `library.js` | All exercises. **To add one, add a line here** |
-| `movements.js` | The 44 kinds of movement behind them: what to measure, what to check, common mistakes |
+| `library.js`, `library-more.js` | All exercises. **To add one, add a line here** |
+| `movements.js` | The kinds of movement behind them: what to measure, what to check, common mistakes. `manual` ones have to be chosen, `timed` ones are held, `blind` ones the camera can't follow |
+| `hold.js`, `gesture.js` | Timing a hold, and the raised hand that starts and stops filming |
+| `workouts.js`, `plans-page.js`, `go.js` | The plans, making your own, and the workout that's going on |
+| `progress-data.js`, `progress.js`, `charts.js` | The Progress page: its numbers, the page and the two charts |
+| `setlog.js`, `card.js`, `backup.js` | Sets without a video, the picture to share, and the backup file |
 | `body.js`, `counter.js`, `follow.js` | Measuring a body, counting reps, judging them and recognising the movement |
 | `templates.js` | What each movement looks like. Made by `node tests/make-templates.mjs` |
 | `overlay.js`, `export.js` | The video graphics, and rendering them into the video |
@@ -28,7 +34,7 @@ It gives general guidance and doesn't replace a coach or medical advice.
 | `camera.js`, `store.js`, `settings.js`, `voice.js` | Camera and tracking, saved sets, preferences, sound |
 | `sw.js` | Offline use. **Raise `VERSION` with every release** |
 
-A new exercise also needs a motion in `motions.js`, drawings from `tools/draw-exercises.mjs`, and `thumbs.webp` made again with `tools/draw-thumbs.mjs`. The rest works if its movement exists. A new movement needs an entry in `movements.js`, a pose in
+A new exercise also needs a motion in `motions.js`, and `thumbs.webp` made again with `tools/draw-thumbs.mjs`. The rest works if its movement exists. A new movement needs an entry in `movements.js`, a pose in
 `tests/mannequin.mjs` and a recording in `tests/fixtures/`.
 
 Tests: `node --test tests/*.test.mjs`. They use a posable 3D person and recordings of the real tracking library watching it.

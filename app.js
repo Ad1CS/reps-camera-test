@@ -1,5 +1,5 @@
 // Screens and navigation:
-// # (log), #new, #record, #done-<id>, #set-<id>, #exercises, #exercise-<id>, #practise-<id>, #settings, #speed.
+// # (log), #workouts, #workout-<id>, #edit-<id>, #go (the workout going on), #finished-<id>, #progress, #new, #record, #done-<id>, #set-<id>, #exercises, #exercise-<id>, #practise-<id>, #settings, #speed.
 import { $ } from './dom.js';
 import * as camera from './camera.js';
 import * as record from './record.js';
@@ -9,13 +9,16 @@ import * as review from './review.js';
 import { openLog, playLog } from './log.js';
 import { openBrowse } from './browse.js';
 import { openExercise, playExercise } from './exercise.js';
+import { openEdit, openWorkout, openWorkouts } from './plans-page.js';
+import { closeGo, openFinished, openGo, playFinished, showGoing } from './go.js';
+import { openProgress, playProgress } from './progress.js';
 import { stopFigure } from './player.js';
 import * as done from './done.js';
 import { openSetup } from './setup.js';
 import { openSettings } from './prefs.js';
 
-const SCREENS = ['log', 'exercises', 'exercise', 'new', 'live', 'done', 'set', 'settings', 'problem'];
-const TABS = ['log', 'exercises'];
+const SCREENS = ['log', 'workouts', 'workout', 'edit', 'go', 'finished', 'progress', 'exercises', 'exercise', 'new', 'live', 'done', 'set', 'settings', 'problem'];
+const TABS = ['log', 'workouts', 'exercises', 'progress'];
 
 /** How far down each screen was, so going back returns to the same place. */
 const scrolled = {};
@@ -25,6 +28,7 @@ function show(name, { keep = false } = {}) {
   if (screen) scrolled[shownHash] = scrollY;
   for (const id of SCREENS) $(id).hidden = id !== name;
   $('tabs').hidden = !TABS.includes(name);
+  showGoing(TABS.includes(name));
   for (const tab of $('tabs').children) {
     if (tab.dataset.tab === name) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
@@ -34,7 +38,7 @@ function show(name, { keep = false } = {}) {
   scrollTo(0, keep ? scrolled[shownHash] ?? 0 : 0);
   watchTitle();
   // Safari colours its own bar above the page like the top of the page.
-  document.querySelector('meta[name=theme-color]').content = { exercise: '#eff3fa', live: '#000000', new: '#ffffff', set: '#f3f5f9', settings: '#f3f5f9' }[name] ?? '#ffffff';
+  document.querySelector('meta[name=theme-color]').content = { exercise: '#eff3fa', live: '#000000', set: '#f3f5f9', settings: '#f3f5f9', go: '#f3f5f9', edit: '#f3f5f9' }[name] ?? '#ffffff';
 }
 
 /** The small title in the top bar appears once the big one has scrolled under it. */
@@ -56,20 +60,28 @@ function showLive(controls) {
   show('live');
 }
 
-const NAMES = { new: 'New set', record: 'Record', exercises: 'Exercises', settings: 'Settings', speed: 'Tracking speed' };
+/** The exercise page can be reached from many places. Its back button leads to where you came from. */
+function backTo(from) {
+  const button = $('exercise').querySelector('.back'), [to, text] = from === 'go' || from.startsWith('workout-') || from.startsWith('finished-') ? [from, 'Workout'] : from === 'progress' ? [from, 'Progress'] : from === '' ? ['', 'Log'] : ['exercises', 'Exercises'];
+  button.dataset.back = to;
+  button.lastChild.textContent = text;
+}
+
+const NAMES = { workouts: 'Workouts', go: 'Workout', progress: 'Progress', new: 'New set', record: 'Record', exercises: 'Exercises', settings: 'Settings', speed: 'Tracking speed' };
 let turn = 0;
 
 async function route() {
   const mine = ++turn;
-  const hash = decodeURIComponent(location.hash.slice(1));
+  const hash = decodeURIComponent(location.hash.slice(1)), from = decodeURIComponent(shownHash.slice(1)), first = screen === null;
   // Closing the recorder first lets it keep a recording in progress.
   record.close();
   camera.stop();
   coach.close();
   speed.close();
   review.close();
+  closeGo();
   stopFigure();
-  const [, id] = hash.match(/^(?:set|done|exercise|practise)-(.+)$/) ?? [];
+  const [, id] = hash.match(/^(?:set|done|exercise|practise|workout|edit|finished)-(.+)$/) ?? [];
   document.title = NAMES[hash] ? `${NAMES[hash]}, Reps` : 'Reps';
   try {
     let found = true;
@@ -93,7 +105,30 @@ async function route() {
       if (mine === turn && found) show('set');
     } else if (hash.startsWith('exercise-')) {
       found = await openExercise(id);
-      if (mine === turn && found) { show('exercise'); playExercise(); }
+      if (mine === turn && found) {
+        if (first) backTo('exercises');
+        else if (!/^(exercise|practise|new|record|done|set)/.test(from) || from === 'exercises') backTo(from);
+        show('exercise');
+        playExercise();
+      }
+    } else if (hash === 'workouts') {
+      await openWorkouts();
+      if (mine === turn) show('workouts', { keep: true });
+    } else if (hash.startsWith('workout-')) {
+      found = await openWorkout(id);
+      if (mine === turn && found) show('workout', { keep: true });
+    } else if (hash.startsWith('edit-')) {
+      found = openEdit(id);
+      if (found) show('edit');
+    } else if (hash === 'go') {
+      found = await openGo();
+      if (mine === turn && found) show('go', { keep: true });
+    } else if (hash.startsWith('finished-')) {
+      found = await openFinished(id);
+      if (mine === turn && found) { show('finished'); playFinished(); }
+    } else if (hash === 'progress') {
+      await openProgress();
+      if (mine === turn) { show('progress'); playProgress(); }
     } else if (hash === 'exercises') {
       openBrowse();
       show('exercises', { keep: true });

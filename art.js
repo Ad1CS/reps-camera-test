@@ -13,6 +13,7 @@ export const bodies = (main, others) => bodySvg('front', main, others) + bodySvg
 
 /** The start (1) or the hardest point (2) of an exercise. */
 export function drawing(exercise, step) {
+  if (exercise.art === '-') return step === 2 ? thumb(exercise) : '';
   const image = new Image();
   image.className = 'art';
   image.src = `img/${exercise.art}-${step}.svg`;
@@ -21,7 +22,7 @@ export function drawing(exercise, step) {
 }
 
 /** thumbs.webp holds the small pictures of all exercises in the order of library.js. Made by tools/draw-thumbs.mjs. */
-export const THUMB = { size: 168, across: 12 };
+export const THUMB = { size: 150, across: 18 };
 const PLACE = new Map(EXERCISES.map((exercise, i) => [exercise.id, i]));
 
 /** A small picture for lists, or a plain body for no exercise at all. */
